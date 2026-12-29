@@ -325,3 +325,7 @@ Takıldığın yer olursa [Issues](https://github.com/mestretero/ADALAR/issues) 
 ## Teşekkür
 
 Pil protokollerini çözen [HeadsetControl](https://github.com/Sapd/HeadsetControl) ve [AulaBattery](https://github.com/sherrys8/AulaBattery) projelerine teşekkürler. Görsellerdeki uygulama simgeleri kendi sahiplerinin markalarıdır.
+
+## Lisans
+
+[MIT](LICENSE). Kullan, değiştir, paylaş; lisans yazısını ve adı koruman yeterli.
