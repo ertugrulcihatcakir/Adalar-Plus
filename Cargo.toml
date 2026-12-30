@@ -1,7 +1,14 @@
 [package]
 name = "adalar"
-version = "0.1.0"
+version = "0.2.0"
+license = "MIT"
+description = "Adalar Plus — Windows 11 için yüzen paneller ve uygulama dock’u"
+repository = "https://github.com/ertugrulcihatcakir/Adalar-Plus"
+publish = false
 edition = "2021"
+
+[dependencies]
+serde_json = "1"
 
 [dependencies.windows]
 version = "0.62"

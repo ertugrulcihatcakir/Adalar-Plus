@@ -281,7 +281,7 @@ fn ago(t: i64) -> String {
     }
 }
 
-fn elements(h: HWND) -> Result<Vec<IUIAutomationElement>> {
+pub(crate) fn elements(h: HWND) -> Result<Vec<IUIAutomationElement>> {
     unsafe {
         let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
         let found = ui.ElementFromHandle(h)?.FindAll(TreeScope_Descendants, &ui.CreateTrueCondition()?)?;

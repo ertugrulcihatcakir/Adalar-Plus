@@ -25,6 +25,7 @@ mod office;
 mod peek;
 mod phone;
 mod picker;
+mod pinned;
 mod places;
 mod player;
 mod qr;
@@ -89,7 +90,8 @@ const MUSIC: usize = 4;
 const SHELF: usize = 5;
 const STAT: f32 = 84.0;
 const LEFT_WIDTH: f32 = STAT * 3.0 + 12.0;
-const ARROW_WIDTH: f32 = 44.0;
+const SOUND_WIDTH: f32 = 62.0;
+
 const CLOCK_WIDTH: f32 = 98.0;
 const MUSIC_WIDTH: f32 = 252.0;
 const SHELF_WIDTH: f32 = 62.0;
@@ -106,6 +108,7 @@ const FOUND: u32 = WM_APP + 10; // arama sonucu ya da kurlar geldi
 const CONVERTED: u32 = WM_APP + 15; // dönüştürme ilerledi ya da bitti
 const PHONED: u32 = WM_APP + 16; // telefondan haber var
 const EXPLORED: u32 = WM_APP + 18; // Gezgin'deki seçili dosya geldi
+const AUDIO_FALLBACK: u32 = WM_APP + 20;
 const MODELLED: u32 = WM_APP + 19; // 3D model okundu
 const PLACES: u32 = WM_APP + 14; // hızlı erişim listesi geldi
 const FILES: u32 = WM_APP + 13; // indirilenler listesi ya da resmi geldi
@@ -184,7 +187,7 @@ extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
         WM_KEYDOWN => push(Event::Key(w.0 as u16)),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         keys::ESCAPE if shelf::cancel() => {}
-        WM_APP..=MODELLED => push(Event::Message(msg, w.0)),
+        WM_APP..=AUDIO_FALLBACK => push(Event::Message(msg, w.0)),
         WM_TIMER => push(if w.0 == 1 { Event::Tick } else { Event::Poll }),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => push(Event::Wallpaper),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => push(Event::Screen),
@@ -432,6 +435,7 @@ impl Views {
 }
 
 struct Gauge {
+    status: i32,
     glyph: &'static str,
     value: Spring,
     known: bool,
@@ -440,6 +444,9 @@ struct Gauge {
 }
 
 struct App {
+    overlay_windows: bool,
+    ear_until: Instant,
+    strip: pinned::Strip,
     g: Gfx,
     screens: Vec<Screen>,
     popup: Overlay,
@@ -581,7 +588,7 @@ fn main() -> Result<()> {
 impl App {
     fn new() -> Result<App> {
         let g = Gfx::new(1.0)?;
-        let gauge = |glyph, heat| Gauge { glyph, value: Spring::new(0.0, 45.0, 0.1), known: false, charging: false, heat };
+        let gauge = |glyph, heat| Gauge { status: -1, glyph, value: Spring::new(0.0, 45.0, 0.1), known: false, charging: false, heat };
         let popup = Overlay::new(420.0)?;
         let start = Start::new(popup.panel.hwnd, READY);
         let find = Find::new(popup.panel.hwnd, FOUND);
@@ -597,6 +604,9 @@ impl App {
         toasts::start(popup.panel.hwnd, NOTES);
         let player = media::start(popup.panel.hwnd, MEDIA);
         let mut app = App {
+            overlay_windows: shell::read_setting(shell::SETTINGS, w!("OverlayWindows")).as_deref() != Some("0"),
+            ear_until: Instant::now(),
+            strip: pinned::Strip::new(),
             screens: vec![],
             kind: Kind::Calendar,
             views: Views { start, center: Center::new(), tray: Tray::new(), list: List::new(260.0, vec![], 0.0), find, shelf, files, places, phone: phone::Phone::new(), model: Default::default() },
@@ -888,6 +898,11 @@ impl App {
                 self.views.tray.double(x, y);
                 self.skip_click = true;
             }
+            Event::Double(h, x, _) if matches!(self.from(h), From::Island(_, ARROW)) => {
+                if let From::Island(s, ARROW) = self.from(h) {
+                    self.skip_click = self.strip.at(self.island_x(s, ARROW, x)).is_some_and(pinned::double);
+                }
+            }
             Event::Down(h, x, y) | Event::Double(h, x, y) => match self.from(h) {
                 From::Popup => {
                     let (x, y) = self.popup.point(x, y, self.screens[self.popup.screen].m.scale);
@@ -1026,6 +1041,7 @@ impl App {
     fn message(&mut self, m: u32, w: usize) {
         match m {
             WM_APP => self.read_gauges(),
+            AUDIO_FALLBACK if w < self.screens.len() => self.toggle(Kind::Tray, w, None),
             READY => {
                 if let Some(s) = self.screens.get(self.popup.screen) {
                     self.g.scale = s.m.scale;
@@ -1172,7 +1188,22 @@ impl App {
     fn click_island(&mut self, s: usize, i: usize, x: i32) {
         match i {
             LEFT => self.toggle(Kind::Control, s, None),
-            ARROW => self.toggle(Kind::Tray, s, None),
+            ARROW => {
+                let pos = self.island_x(s, ARROW, x);
+                if let Some(label) = self.strip.at(pos).map(str::to_owned) {
+                    self.close_popup();
+                    pinned::invoke(label, self.window().0 as isize, s);
+                } else if (self.strip.width()..self.strip.width() + 34.0).contains(&pos) {
+                    self.close_popup();
+                    if self.overlay_windows || self.look.smart {
+                        bar::prepare_audio(&self.screens[s].m, self.reach());
+                        self.ear_until = Instant::now() + Duration::from_millis(450);
+                    }
+                    pinned::invoke(pinned::EAR.into(), self.window().0 as isize, s);
+                } else {
+                    self.toggle(Kind::Tray, s, None);
+                }
+            }
             CLOCK => self.toggle(Kind::Calendar, s, None),
             SHELF => {
                 if self.pull.take().is_some() {
@@ -1348,8 +1379,8 @@ impl App {
         let center = center.unwrap_or(match kind {
             Kind::Control => m.area.left, // kenara yaslanır
             Kind::Calendar | Kind::System => m.area.right,
-            Kind::Shelf => m.area.right - px((MARGIN + clock_width(&self.look) + GAP * 2.0 + ARROW_WIDTH + SHELF_WIDTH / 2.0) * self.look.size),
-            Kind::Tray => m.area.right - px((MARGIN + clock_width(&self.look) + GAP + ARROW_WIDTH / 2.0) * self.look.size),
+            Kind::Shelf => m.area.right - px((MARGIN + clock_width(&self.look) + GAP * 2.0 + self.strip.width() + SOUND_WIDTH + SHELF_WIDTH / 2.0) * self.look.size),
+            Kind::Tray => m.area.right - px((MARGIN + clock_width(&self.look) + GAP + SOUND_WIDTH / 2.0) * self.look.size),
             _ => (m.area.left + m.area.right) / 2,
         });
         // Arama ekranın ortasında, üst üçte birde açılır
@@ -1508,7 +1539,9 @@ impl App {
                 rows
             }
             Kind::Look => vec![
-                Row::Split(pick(&THEMES, self.look.theme, Act::Theme)),
+                Row::Split(pick(&THEMES[..4], self.look.theme, Act::Theme)),
+                Row::Split(pick(&THEMES[4..8], self.look.theme.wrapping_sub(4), |i| Act::Theme(i+4))),
+                Row::Split(pick(&THEMES[8..], self.look.theme.wrapping_sub(8), |i| Act::Theme(i+8))),
                 Row::Split(pick(&SHAPES, self.look.shape, Act::Shape)),
                 Row::Colors(self.look.accent),
                 Row::Tune(0, "Boyut", format!("%{:.0}", self.look.size * 100.0)),
@@ -1525,7 +1558,8 @@ impl App {
                 item("\u{E790}", "Boyut, renk ve stil", Act::Look),
                 item("\u{E713}", "Windows ayarları", Act::Launch("ms-settings:".into())),
                 item("\u{E9D9}", "Görev Yöneticisi", Act::Launch("taskmgr.exe".into())),
-                toggle("\u{E73F}", "Akıllı gizlenme", self.look.smart, Act::SmartHide),
+                toggle("\u{E73F}", "Adaları sabit tut", !self.look.smart, Act::SmartHide),
+                toggle("\u{E740}", "Pencerelerin üzerinde göster", self.overlay_windows, Act::OverlayWindows),
                 toggle("\u{EA8F}", "Bildirimler bizden", self.look.toasts, Act::OwnToasts),
                 toggle("\u{E7B5}", "PC açılınca adalar gelsin", shell::autostart(), Act::Autostart),
                 item("\u{E711}", "Adaları kapat", Act::Quit),
@@ -1791,8 +1825,7 @@ impl App {
                 return self.look_changed();
             }
             Act::Theme(n) => {
-                self.look.theme = n;
-                self.look.opacity = if n == GLASS { 0.45 } else { Look::DEFAULT.opacity };
+                theme::choose(&mut self.look, n);
                 let part = self.look.part(3);
                 self.views.list.tunes[3].set(part);
                 return self.look_changed();
@@ -1804,6 +1837,12 @@ impl App {
             Act::Accent(n) => {
                 self.look.accent = n;
                 return self.look_changed();
+            }
+            Act::OverlayWindows => {
+                self.overlay_windows = !self.overlay_windows;
+                shell::write_setting(shell::SETTINGS, w!("OverlayWindows"), if self.overlay_windows { "1" } else { "0" });
+                self.ticks = 0;
+                return self.refresh_menu();
             }
             Act::SmartHide => {
                 self.look.smart = !self.look.smart;
@@ -2131,7 +2170,7 @@ impl App {
             if charging || level > LOW + 5 {
                 self.warned[i] = false;
             } else if level <= LOW && !std::mem::replace(&mut self.warned[i], true) {
-                let name = ["Kulaklığın", "Klavyenin"][i];
+                let name = if i == 1 { "Klavyenin" } else if sensors::HUB.load(Relaxed) { "Farenin" } else { "Kulaklığın" };
                 self.notify(Note {
                     app: "Adalar".into(),
                     title: format!("{name} pili azaldı: %{level}"),
@@ -2209,9 +2248,10 @@ impl App {
         }
         self.cards.show(self.card.panel.hwnd, &i.windows, i.icon.clone(), room, self.screens.len() > 1);
         self.card_shown = key.to_string();
-        let center = (m.area.left + m.area.right) / 2 + (screen.dock.center_of(key) * m.scale) as i32;
-        // Büyüyen simgenin üstünde kalsın
-        let bottom = self.above(s) - (10.0 * m.scale) as i32;
+        let x = screen.dock.preview_center(key);
+        let scale = m.scale * self.look.size;
+        let center = (m.area.left + m.area.right) / 2 + (x * scale).round() as i32;
+        let bottom = self.above(s) - (4.0 * m.scale).ceil() as i32;
         self.card.show(s, center, bottom);
     }
 
@@ -2279,13 +2319,22 @@ impl App {
         if !(self.popup.open && self.kind == Kind::Model) {
             self.views.model.close();
         }
+        if self.strip.refresh(&self.g) {
+            for s in &mut self.screens {
+                s.panels[ARROW].dirty = true;
+                s.panels[SHELF].dirty = true;
+            }
+        }
         self.ticks = self.ticks.wrapping_add(1);
         if self.ticks % 5 != 1 {
             return self.arrange();
         }
         let now = shell::monitors();
-        bar::keep_hidden(&now);
+        if Instant::now() >= self.ear_until {
+            bar::keep_hidden(&now, if self.look.smart || self.overlay_windows { 0.0 } else { self.reach() });
+        }
         bar::lift_flyout(front, &now, self.reach());
+
         self.console.move_away();
         if self.popup.open && self.kind == Kind::Tray {
             self.g.scale = self.screens[self.popup.screen].m.scale;
@@ -2353,7 +2402,7 @@ impl App {
                 s.keep = now + Duration::from_millis(450);
             }
             let left = a.left + px(MARGIN + LEFT_WIDTH);
-            let mut right = a.right - px(MARGIN + clock_width(&self.look) + GAP + ARROW_WIDTH);
+            let mut right = a.right - px(MARGIN + clock_width(&self.look) + GAP + self.strip.width() + SOUND_WIDTH);
             let shelf = filled && right - px(GAP * 2.0 + SHELF_WIDTH) > middle + dock;
             if shelf {
                 right -= px(GAP + SHELF_WIDTH);
@@ -2383,9 +2432,11 @@ impl App {
     }
 
     fn read_gauges(&mut self) {
+        if sensors::HUB.load(Relaxed) { self.gauges[0].glyph = "\u{E962}"; }
         let raw = [sensors::HEADSET.load(Relaxed), sensors::KEYBOARD.load(Relaxed), sensors::GPU.load(Relaxed)];
         self.check_batteries([raw[0], raw[1]]);
         for (g, v) in self.gauges.iter_mut().zip(raw) {
+            g.status = v;
             g.known = v >= 0;
             g.charging = v >= 0 && !g.heat && v & CHARGING != 0;
             let now = if v < 0 { 0.0 } else { (v & 0xFF) as f32 };
@@ -2459,6 +2510,7 @@ impl App {
             for i in 0..6 {
                 let face = Face {
                     look: &self.look,
+                    pins: &self.strip,
                     gauges: &self.gauges,
                     time: &self.time,
                     music: self.music.as_ref(),
@@ -2530,6 +2582,7 @@ fn music_button(x: f32) -> Option<usize> {
 
 /// Adaların çiziminde gerekenler.
 struct Face<'a> {
+    pins: &'a pinned::Strip,
     look: &'a Look,
     gauges: &'a [Gauge; 3],
     time: &'a (String, String),
@@ -2577,7 +2630,8 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
     let clock = clock_width(look);
     let px = |v: f32| (v * g.scale).ceil() as i32;
     let room = 16.0; // yay hedefi aşınca ve gölge için
-    let body = [LEFT_WIDTH, 0.0, ARROW_WIDTH, clock, MUSIC_WIDTH, SHELF_WIDTH][i];
+    let arrow_width = face.pins.width() + SOUND_WIDTH;
+    let body = [LEFT_WIDTH, 0.0, arrow_width, clock, MUSIC_WIDTH, SHELF_WIDTH][i];
     let (w, h) = if i == DOCK {
         // 64'ün katı: tek simge eklenince hemen yeniden ayırmasın
         ((px(s.dock.room()) + 63) / 64 * 64, px(height + MARGIN + dock::HEADROOM))
@@ -2592,7 +2646,7 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
         DOCK => (a.left + a.right - w) / 2,
         ARROW => a.right - w - px(clock + GAP),
         MUSIC => a.left + px(LEFT_WIDTH + GAP),
-        SHELF => a.right - w - px(clock + ARROW_WIDTH + GAP * 2.0),
+        SHELF => a.right - w - px(clock + arrow_width + GAP * 2.0),
         _ => a.right - w,
     };
     let at = POINT { x, y: a.bottom - h };
@@ -2626,11 +2680,30 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
                 g.text(&face.shelf.to_string(), &g.value, rect(37.0, 0.0, 22.0, height - 1.0), p.text);
             }
             ARROW => {
+                g.fill(rect(face.pins.width(), 10.0, 1.0, height - 20.0), 0.5, pal().faint.alpha(0.4));
+                for (n, (label, icon)) in face.pins.items.iter().enumerate() {
+                    let x = 8.0 + (n as f32 + 0.5) * pinned::CELL;
+                    if let Some(b) = icon {
+                        g.image(b, rect(x - 9.0, height / 2.0 - 9.0, 18.0, 18.0), 1.0);
+                    } else {
+                        g.text(&label.chars().take(1).collect::<String>(), &g.value, rect(x-10.0,0.0,20.0,height),pal().text);
+                    }
+                }
+                g.text("\u{E767}", &g.icons, rect(face.pins.width() + 6.0, 0.0, 24.0, height), pal().text);
                 // Uçları aşağı-yukarı kayınca ok yumuşakça ters döner
-                let (cx, cy, d) = (body / 2.0, height / 2.0, 3.0 * (1.0 - 2.0 * flip));
+                let (cx, cy, d) = (body - 17.0, height / 2.0, 3.0 * (1.0 - 2.0 * flip));
                 let color = pal().faint.mix(pal().text, glow);
                 g.line((cx - 6.0, cy + d), (cx, cy - d), 1.8, color);
                 g.line((cx, cy - d), (cx + 6.0, cy + d), 1.8, color);
+            }
+            _ if pal().style == ARCADE => {
+                if height < 44. {
+                    pixel_time(g,&time.0,34.,height/2.);
+                    g.text(&time.1,&g.small,rect(60.,0.,body-66.,height),pal().faint);
+                } else {
+                    pixel_time(g,&time.0,body/2.,height/2.-7.);
+                    g.text(&time.1,&g.small,rect(0.,height/2.+1.,body,16.),pal().faint);
+                }
             }
             _ if height < 44.0 => {
                 g.text(&time.0, &g.clock, rect(8.0, 0.0, 52.0, height - 1.0), pal().text);
@@ -2661,19 +2734,60 @@ fn paint_gauges(g: &Gfx, gauges: &[Gauge; 3], height: f32) {
             let hot = if v < 70.0 { pal().good.mix(pal().warn, (v - 50.0) / 20.0) } else { pal().warn.mix(pal().bad, (v - 70.0) / 13.0) };
             ((v - 30.0) / 60.0, hot)
         } else {
-            (v / 100.0, if v < 15.0 { pal().bad } else if v < 30.0 { pal().warn } else { pal().good })
+            (v / 100.0, if item.status & sensors::LOW_FLAG != 0 || v <= LOW as f32 { pal().bad } else if v < 30.0 { pal().warn } else { pal().good })
         };
         let (cx, cy) = (x + 16.0, height / 2.0);
-        g.ring(cx, cy, radius, if item.known { part } else { 0.0 }, color);
-        g.text(item.glyph, &g.icons, rect(cx - 12.0, cy - 12.0, 24.0, 24.0), if item.known { pal().text } else { pal().faint });
+        let amount = if item.known { part.clamp(0., 1.) } else { 0. };
+        match pal().style {
+            LINEN | PIXEL | ARCADE => {
+                let y = cy + 9.;
+                if matches!(pal().style, PIXEL | ARCADE) {
+                    for k in 0..10 {
+                        let c = if (k as f32) < (amount*10.).round() { color } else { pal().text.alpha(0.16) };
+                        g.fill(rect(x+6.+k as f32*6., y, 4., 3.),0.,c);
+                    }
+                } else {
+                    g.fill(rect(x+6.,y,57.,2.5),1.25,pal().text.alpha(0.13));
+                    if amount > 0. { g.fill(rect(x+6.,y,57.*amount,2.5),1.25,color); }
+                }
+            }
+            AURORA => {
+                g.fill(rect(cx-radius,cy-radius,2.*radius,2.*radius),radius,pal().good.alpha(0.10));
+                g.ring(cx,cy,radius,amount,color);
+            }
+            COPPER => {
+                for n in 0..24 {
+                    let a = (n as f32 / 24. - 0.25) * std::f32::consts::TAU;
+                    let point = |r:f32| (cx + a.cos()*r, cy + a.sin()*r);
+                    let c = if (n as f32) < (amount*24.).round() { color } else { pal().text.alpha(0.18) };
+                    g.line(point(radius-2.5),point(radius),1.55,c);
+                }
+            }
+            _ => g.ring(cx, cy, radius, amount, color),
+        }
+        let cy = if matches!(pal().style, LINEN | PIXEL | ARCADE) {cy - 3.} else {cy};
+        if pal().style==ARCADE {
+            let rows: &[&str] = match i {
+                0 => &["..###..",".#.+.#.","#..+..#","#..+..#","#.....#","#.....#","#.....#",".#...#.","..###.."],
+                1 => &["###########","#.........#","#.+.+.+.+.#","#.........#","#..+++++..#","#.........#","###########"],
+                _ => &["..#.#.#..",".#######.","##.....##",".#.+++.#.","##.+.+.##",".#.+++.#.","##.....##",".#######.","..#.#.#.."]
+            };
+            sprite(g,cx,cy,1.8,rows);
+        } else {
+            g.text(item.glyph, &g.icons, rect(cx - 12.0, cy - 12.0, 24.0, 24.0), if item.known { pal().text } else { pal().faint });
+        }
         let text = match (item.known, item.heat) {
-            (false, _) => "–".to_string(),
+            (false, _) => match item.status {
+                sensors::ASLEEP => "Zz",
+                sensors::OFFLINE => "×",
+                _ => "–",
+            }.to_string(),
             (_, true) => format!("{v:.0}°"),
             _ => format!("%{v:.0}"),
         };
         g.text(&text, &g.value, rect(x + 38.0, cy - 10.0, 44.0, 20.0), if item.known { pal().text } else { pal().faint });
         if item.charging {
-            g.text("\u{E945}", &g.bolt, rect(cx + 6.0, cy + 5.0, 12.0, 12.0), pal().warn);
+            g.text("\u{E945}", &g.bolt, rect(cx + 6.0, cy + if matches!(pal().style, LINEN | PIXEL | ARCADE) { -6.0 } else { 5.0 }, 12.0, 12.0), pal().warn);
         }
     }
 }
@@ -2711,5 +2825,40 @@ fn paint_music(g: &Gfx, music: Option<&Music>, hot: Option<usize>, height: f32, 
         let on = hot == Some(i);
         hover_fill(g, r, 9.0, on as i32 as f32 * 1.5);
         g.text(glyph, if i == 1 { &g.icons } else { &g.bolt }, r, if on || i == 1 { p.text } else { p.faint });
+    }
+}
+
+#[test]
+fn design_preview() {
+    let g = Gfx::new(2.0).unwrap();
+    let s = Surface::new(1136,856).unwrap();
+    let gauge = |glyph, v:i32, heat| Gauge { glyph, status:v, value:Spring::new(v as f32,45.,0.1), known:true, charging:v==100, heat };
+    let gauges = [gauge("\u{E962}",48,false),gauge("\u{E765}",100,false),gauge("\u{E950}",46,true)];
+    g.draw(&s, |g| {
+        g.fill(rect(0.,0.,568.,428.),0.,Color(0.075,0.103,0.15,1.));
+        for i in 4u8..10 {
+            let mut look = Look::DEFAULT;
+            theme::choose(&mut look,i);
+            theme::apply(&look);
+            assert_eq!(pal().style,i);
+            let y = 21. + (i-4) as f32*68.;
+            g.shift(0.,0.);
+            g.text(THEMES[i as usize],&g.clock,rect(0.,y,104.,46.),Color(0.93,0.95,1.,1.));
+            g.shift(104.,y);
+            g.island(rect(0.,0.,264.,46.),0.);
+            paint_gauges(g,&gauges,46.);
+            g.shift(380.,y);
+            g.island(rect(0.,0.,96.,46.),0.);
+            if i==ARCADE {pixel_time(g,"18:42",48.,16.);} else {g.text("18:42",&g.clock,rect(0.,4.,96.,22.),pal().text);}
+            g.text("31 Aralık",&g.small,rect(0.,25.,96.,16.),pal().faint);
+            g.shift(488.,y);
+            g.island(rect(0.,0.,58.,46.),0.);
+            dock::start_logo(g,29.,23.,34.);
+        }
+    });
+    if let Some(path) = std::env::var_os("ADALAR_PREVIEW") {
+        let mut rgb = Vec::new();
+        for y in 0..s.h { for x in 0..s.w { rgb.extend(s.pixel(x,y).unwrap()); } }
+        std::fs::write(path,rgb).unwrap();
     }
 }

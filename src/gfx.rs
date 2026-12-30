@@ -279,7 +279,56 @@ impl Gfx {
     pub fn island(&self, r: D2D_RECT_F, glow: f32) {
         let p = pal();
         let raised = Color(p.raised.0, p.raised.1, p.raised.2, p.surface.3);
-        self.body(r, island_radius(r.bottom - r.top), p.surface.mix(raised, glow * 0.6));
+        let radius = island_radius(r.bottom - r.top);
+        if p.style == crate::theme::LINEN {
+            self.fill(rect(r.left, r.top + 2., r.right-r.left, r.bottom-r.top), radius, Color(0.47,0.32,0.21,0.7));
+        }
+        self.body(r, radius, p.surface.mix(raised, glow * 0.6));
+        let width = r.right - r.left;
+        if width < 32. {return}
+        match p.style {
+            crate::theme::HOLIDAY => {
+                let count = ((width - 2.*radius)/18.).floor().max(2.) as usize;
+                let mut prev = (r.left+radius,r.top+1.);
+                for n in 0..=count {
+                    let x = r.left+radius+(width-2.*radius)*n as f32/count as f32;
+                    let y = r.top+1. + if n%2==0 {0.} else {2.};
+                    self.line(prev,(x,y),0.8,p.edge);
+                    let c = [p.bad,p.good,Color(0.39,1.,0.76,1.),p.text][n%4];
+                    self.fill(rect(x-3.5,y-3.,7.,7.),3.5,c.alpha(0.17));
+                    self.fill(rect(x-1.6,y-1.,3.2,3.8),1.6,c);
+                    prev = (x,y);
+                }
+            }
+            crate::theme::ARCADE => {
+                let l = r.left;
+                let t = r.top;
+                let b = r.bottom;
+                self.fill(rect(l+6.,b-3.,width-12.,2.),0.,Color(0.95,0.27,0.57,1.));
+                self.fill(rect(l+6.,t+1.,width-12.,1.),0.,p.good);
+                for x in [l+2.,r.right-5.] {
+                    self.fill(rect(x,t+3.,3.,3.),0.,p.good);
+                    self.fill(rect(x,b-6.,3.,3.),0.,p.bad);
+                }
+            }
+            crate::theme::AURORA => {
+                let span = width - 2. * radius;
+                for i in 0..20 {
+                    let t = i as f32 / 20.;
+                    self.fill(rect(r.left+radius+span*t,r.top+0.6,span/20.+0.1,1.4),0.,
+                        p.good.mix(Color(0.5,0.58,1.,1.),t).alpha(0.85));
+                }
+            }
+            crate::theme::PIXEL => {
+                for i in 0..3 {
+                    self.fill(rect(r.left+radius+3.+i as f32*5.,r.top+1.,3.,2.),0.,p.accent);
+                }
+            }
+            crate::theme::COPPER => {
+                self.outline(rect(r.left+3.,r.top+3.,width-6.,r.bottom-r.top-6.),(radius-3.).max(0.),0.8,p.edge.alpha(0.55));
+            }
+            _ => {}
+        }
     }
 
     fn body(&self, r: D2D_RECT_F, radius: f32, color: Color) {
@@ -407,5 +456,40 @@ impl Gfx {
 
     pub fn image(&self, b: &ID2D1Bitmap, r: D2D_RECT_F, alpha: f32) {
         unsafe { self.rt.DrawBitmap(b, Some(&r), alpha, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None) }
+    }
+}
+
+pub fn sprite(g:&Gfx, x:f32, y:f32, step:f32, rows:&[&str]) {
+    let p=pal();
+    for (i,row) in rows.iter().enumerate() {
+        for (j,b) in row.bytes().enumerate() {
+            let c=match b {
+                b'+' => p.good, b'#' => p.text, b'*' => p.bad, b'o' => p.warn,
+                b'g' => Color(0.24,0.81,0.49,1.), b'G' => Color(0.09,0.61,0.38,1.), _=>continue
+            };
+            g.fill(rect(x+(j as f32-row.len() as f32/2.)*step,y+(i as f32-rows.len() as f32/2.)*step,step,step),0.,c);
+        }
+    }
+}
+
+pub fn pixel_time(g:&Gfx, time:&str, cx:f32, cy:f32) {
+    let digits = [
+        [7,5,5,5,7],[2,6,2,2,7],[7,1,7,4,7],[7,1,7,1,7],[5,5,7,1,1],
+        [7,4,7,1,7],[7,4,7,5,7],[7,1,1,1,1],[7,5,7,5,7],[7,5,7,1,7]
+    ];
+    let step=2.6;
+    let mut x=cx-8.5*step;
+    for b in time.bytes() {
+        if b==b':' {
+            for y in [-1.,1.] {g.fill(rect(x,cy+(y-0.5)*step,step,step),0.,pal().bad);}
+            x+=step*2.;
+        } else if b.is_ascii_digit() {
+            for (i,bits) in digits[(b-b'0') as usize].iter().enumerate() {
+                for j in 0..3 {
+                    if bits & (4>>j) != 0 {g.fill(rect(x+j as f32*step,cy+(i as f32-2.5)*step,step,step),0.,pal().good);}
+                }
+            }
+            x+=step*4.;
+        }
     }
 }

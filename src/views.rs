@@ -29,6 +29,7 @@ pub enum Act {
     Shape(u8),
     Accent(u8),
     SmartHide,
+    OverlayWindows,
     OwnToasts,
     NoteOpen(u32, String),
     NoteDrop(u32),

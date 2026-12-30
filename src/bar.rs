@@ -38,9 +38,18 @@ fn set_work_area(screen: &Monitor, mut area: RECT) {
     }
 }
 
+/// EarTrumpet konumunu okurken geçici alan ayır. Açık pencereleri yeniden boyutlandırma.
+pub fn prepare_audio(screen: &Monitor, reserve: f32) {
+    let mut area = screen.area;
+    area.bottom -= ((reserve - 12.0) * screen.scale).ceil() as i32;
+    unsafe {
+        let _ = SystemParametersInfoW(SPI_SETWORKAREA, 0, Some(&mut area as *mut _ as _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0));
+    }
+}
+
 /// Explorer çubukları ara sıra kendisi geri getirir; düzenli çağrılmalı.
-/// Pencereler ekranın en altına kadar insin; adalar üstlerinde yüzer.
-pub fn keep_hidden(screens: &[Monitor]) {
+/// Büyütülmüş uygulamalar için adanın tamamını ve üst boşluğu ayır.
+pub fn keep_hidden(screens: &[Monitor], reserve: f32) {
     for h in taskbars() {
         unsafe {
             if IsWindowVisible(h).as_bool() {
@@ -49,8 +58,10 @@ pub fn keep_hidden(screens: &[Monitor]) {
         }
     }
     for s in screens {
-        if s.work != s.area {
-            set_work_area(s, s.area);
+        let mut target = s.area;
+        target.bottom -= (reserve * s.scale).ceil() as i32;
+        if s.work != target {
+            set_work_area(s, target);
         }
     }
 }

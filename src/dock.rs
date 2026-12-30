@@ -92,7 +92,7 @@ impl Dock {
     }
 
     fn warp(&self, x: f32) -> f32 {
-        warp(x, self.mouse.x, self.hover.x * self.grow)
+        warp(x, self.mouse.x, self.hover.x * self.grow * 0.20)
     }
 
     // ---- Sürükleyerek sıralama ----
@@ -268,6 +268,12 @@ impl Dock {
         self.items.iter().position(|i| i.key == key).map_or(0.0, |i| self.center(i))
     }
 
+    pub fn preview_center(&self, key: &str) -> f32 {
+        let x = self.center_of(key);
+        let half = self.cell / 2.0;
+        (self.warp(x - half) + self.warp(x + half)) / 2.0
+    }
+
     fn center(&self, n: usize) -> f32 {
         let wide = |i: &Item| i.presence.x.max(0.0) * self.cell;
         let split = if n > 0 { self.split() } else { 0.0 };
@@ -401,14 +407,14 @@ impl Dock {
         let pad = (height - self.icon) / 2.0;
         let on = h.clamp(0.0, 1.0);
         if on > 0.01 {
-            // Simgenin oturduğu kutu: adanın üstüne taşan kısmı da dolu olsun, fare boşluğa düşmesin.
+            // Yay uçlarda hedefi aşsa da vurgu gövdenin içinde kalır.
             let half = self.cell / 2.0;
-            let (x0, x1) = (self.warp(self.plate.x - half) + 2.5, self.warp(self.plate.x + half) - 2.5);
-            let size = self.icon * (x1 - x0 + 5.0) / self.cell;
-            let top = -pad - 1.0 - size - 5.0;
-            g.fill(rect(x0 - self.cell, top, x1 - x0 + self.cell * 2.0, -top), 0.0, pal().text.alpha(0.012));
-            let r = rect(x0, top, x1 - x0, -top - 3.0);
-            let radius = round(13.0, x1 - x0);
+            let x0 = self.warp(self.plate.x - half);
+            let x1 = self.warp(self.plate.x + half);
+            let width = (x1 - x0 - 5.0).min(b - a - 8.0).max(1.0);
+            let left = ((x0 + x1 - width) / 2.0).clamp(a + 4.0, (b - width - 4.0).max(a + 4.0));
+            let r = rect(left, -height + 3.0, width, height - 6.0);
+            let radius = (island_radius(height) - 3.0).max(0.0).min(width / 2.0);
             g.fill(r, radius, pal().raised.alpha(0.96 * on));
             g.outline(r, radius, 1.0, pal().edge.alpha(on));
         }
@@ -435,7 +441,8 @@ impl Dock {
                 label_x = center;
             }
             let size = self.icon * (x1 - x0) / self.cell * (1.0 + 0.12 * up) * if hovered == Some(n) { 1.0 - 0.10 * self.push.x } else { 1.0 };
-            let bottom = -pad - item.hop.y - 1.0 - 6.0 * up;
+            let size = if held(n) { size } else { size.min(height - 10.0) };
+            let bottom = -(height - size) / 2.0 - item.hop.y - 1.0 - 6.0 * up;
             let r = rect(center - size / 2.0, bottom - size, size, size);
             match &item.icon {
                 _ if n == 0 => start_logo(g, center, bottom - size / 2.0, size),
@@ -507,7 +514,13 @@ fn load_icon(g: &Gfx, key: &str) -> Option<ID2D1Bitmap> {
     g.bitmap(&pixels, w, h)
 }
 
-fn start_logo(g: &Gfx, x: f32, y: f32, size: f32) {
+pub(crate) fn start_logo(g: &Gfx, x: f32, y: f32, size: f32) {
+    if pal().style==HOLIDAY {
+        return sprite(g,x,y,size/13.,&[".....+.....","....+++....",".....g.....","....ggG....","...g*ggG...","....Ggg....","..gggg+GG..","...+ggGG...","..gGgg*GG..",".Ggg+ggggG.","....ooo...."]);
+    }
+    if pal().style==ARCADE {
+        return sprite(g,x,y,size/12.,&["..+.....+..","...+...+...","..+++++++..",".+++++++++.","++..+++..++","+++++++++++","+.+.....+.+","...**.**..."]);
+    }
     let (s, gap) = (size * 0.29, size * 0.045);
     for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         let (cx, cy) = (x + dx * (s / 2.0 + gap), y + dy * (s / 2.0 + gap));

@@ -248,7 +248,7 @@ impl Look {
         theme: 0,
         shape: 0,
         accent: 1,
-        smart: true,
+        smart: false,
         toasts: true,
     };
     const RANGES: [(f32, f32); 4] = [(0.6, 1.6), (36.0, 62.0), (0.0, 1.3), (0.25, 1.0)];

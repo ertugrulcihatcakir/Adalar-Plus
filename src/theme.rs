@@ -8,7 +8,13 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub const LIGHT: u8 = 1;
 pub const GLASS: u8 = 2;
 pub const WALLPAPER: u8 = 3;
-pub const THEMES: [&str; 4] = ["Koyu", "Açık", "Cam", "Duvar"];
+pub const AURORA: u8 = 4;
+pub const LINEN: u8 = 5;
+pub const PIXEL: u8 = 6;
+pub const COPPER: u8 = 7;
+pub const HOLIDAY: u8 = 8;
+pub const ARCADE: u8 = 9;
+pub const THEMES: [&str; 10] = ["Koyu", "Açık", "Cam", "Duvar", "Aurora", "Keten", "Piksel", "Bakır", "Yılbaşı", "Pixel 8-bit"];
 pub const SHAPES: [&str; 3] = ["Yumuşak", "Kapsül", "Köşeli"];
 
 /// Vurgu renkleri; ilki duvar kâğıdından gelir.
@@ -25,6 +31,7 @@ const MINT: Color = Color(0.45, 0.86, 0.66, 1.0);
 
 #[derive(Clone, Copy)]
 pub struct Palette {
+    pub style: u8,
     pub surface: Color,
     pub raised: Color, // üstüne gelinen, öne çıkan
     pub panel: Color,
@@ -45,6 +52,7 @@ thread_local! {
 }
 
 const DARK: Palette = Palette {
+    style: 0,
     surface: Color(0.105, 0.105, 0.118, 1.0),
     raised: Color(0.20, 0.20, 0.225, 1.0),
     panel: Color(0.095, 0.095, 0.106, 1.0),
@@ -60,6 +68,7 @@ const DARK: Palette = Palette {
 };
 
 const BRIGHT: Palette = Palette {
+    style: LIGHT,
     surface: Color(0.965, 0.965, 0.975, 1.0),
     raised: Color(1.0, 1.0, 1.0, 1.0),
     panel: Color(0.975, 0.975, 0.985, 1.0),
@@ -105,6 +114,20 @@ pub fn forget_wallpaper() {
     WALL.set(None);
 }
 
+pub fn choose(look: &mut Look, n: u8) {
+    look.theme = n;
+    look.opacity = match n { GLASS => 0.45, AURORA => 0.89, LINEN | PIXEL => 0.98, COPPER => 0.96, _ => Look::DEFAULT.opacity };
+    match n {
+        AURORA => {look.shape = 1; look.accent = 1;}
+        LINEN => {look.shape = 0; look.accent = 5;}
+        PIXEL => {look.shape = 2; look.accent = 3;}
+        COPPER => {look.shape = 0; look.accent = 5;}
+        HOLIDAY => {look.shape = 0; look.accent = 5; look.opacity = 0.97;}
+        ARCADE => {look.shape = 2; look.accent = 2; look.opacity = 1.0;}
+        _ => {}
+    }
+}
+
 pub fn apply(look: &Look) {
     let mut p = if look.theme == LIGHT { BRIGHT } else { DARK };
     p.accent = accent(look.accent as usize);
@@ -120,6 +143,41 @@ pub fn apply(look: &Look) {
     if look.theme == GLASS {
         p.edge = Color(1.0, 1.0, 1.0, 0.26);
     }
+    let rgb = |v:u32| Color((v >> 16) as f32 / 255., ((v >> 8) & 255) as f32 / 255., (v & 255) as f32 / 255., 1.);
+    match look.theme {
+        AURORA => {
+            p.surface = rgb(0x0b2836); p.panel = rgb(0x0b202e); p.raised = rgb(0x18465a);
+            p.good = rgb(0x5ce7cf); p.text = rgb(0xe4fffb); p.faint = rgb(0x9ec5d3);
+            p.edge = rgb(0x71d9e5).alpha(0.48);
+        }
+        LINEN => {
+            p = Palette {surface: rgb(0xfff6df), panel: rgb(0xfffaec), raised: rgb(0xede1ca),
+                text: rgb(0x322b23), faint: rgb(0x715d4c), good: rgb(0x217467),
+                edge: rgb(0xa07140).alpha(0.52), accent: accent(look.accent as usize).mix(rgb(0x391e0d),0.54),
+                ..BRIGHT};
+        }
+        PIXEL => {
+            p.surface = rgb(0x19152b); p.panel = rgb(0x151125); p.raised = rgb(0x392b56);
+            p.text = rgb(0xf7f1ff); p.faint = rgb(0xbeb1da); p.good = rgb(0xb4f669);
+            p.edge = rgb(0xa58aff).alpha(0.65);
+        }
+        COPPER => {
+            p.surface = rgb(0x291d1a); p.panel = rgb(0x241915); p.raised = rgb(0x51332a);
+            p.text = rgb(0xffeed8); p.faint = rgb(0xd2b19c); p.good = rgb(0xf5b683);
+            p.edge = rgb(0xd79365).alpha(0.75);
+        }
+        _ => {}
+    }
+    if look.theme == HOLIDAY {
+        p.surface = rgb(0x093b32); p.panel = rgb(0x092e27); p.raised = rgb(0x17604c);
+        p.text = rgb(0xfff7dc); p.faint = rgb(0xc3dfcd); p.good = rgb(0xffd573);
+        p.edge = rgb(0xe8bf65).alpha(0.8); p.bad = rgb(0xff6572);
+    } else if look.theme == ARCADE {
+        p.surface = rgb(0x101e42); p.panel = rgb(0x101934); p.raised = rgb(0x204b70);
+        p.text = rgb(0xf0fbff); p.faint = rgb(0xbad5ff); p.good = rgb(0x43f5ed);
+        p.edge = rgb(0x40cdec); p.warn = rgb(0xffdf5d); p.bad = rgb(0xff618c);
+    }
+    p.style = look.theme;
     p.surface.3 = look.opacity;
     p.panel.3 = look.opacity.max(0.975); // yazı okunaklı kalsın
     p.shape = look.shape;
