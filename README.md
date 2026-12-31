@@ -16,6 +16,30 @@ Adalar Plus çalışırken Windows görev çubuğunu gizler. Soldan çevre birim
 
 *Önizleme uygulamanın kendi çizim koduyla ve örnek değerlerle üretildi. Soldan sağa göstergeler, saat ve Başlat simgesi görülüyor. Tam masaüstü düzeninde Başlat düğmesi ortadaki dock’ta bulunur.*
 
+**[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/adalar.exe)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#adalar-ayarları)
+
+## v0.5.0 ile gelenler
+
+Başlat menüsündeki dişli **Adalar Ayarları**’nı açar. Genel, Görünüm, Masaüstü, Donanım, Oyun, Ses ve ekran, Ek özellikler sekmelerinden tercihlerinizi değiştirebilirsiniz. Windows ayarlarına **Genel** sekmesinden ulaşabilirsiniz.
+
+| Özellik | Nasıl kullanılır? |
+| --- | --- |
+| Ağ hızı | Sol adadaki ↓ ve ↑ değerleri fiziksel ağ kartlarının toplam indirme ve yükleme hızını gösterir. Yerel ağ trafiği de dahildir. |
+| Mikrofon | Sol adadaki mikrofona tıklayarak Windows’un varsayılan kayıt aygıtını sessize alın veya yeniden açın. |
+| Pil uyarısı | Şarjda olmayan desteklenen cihazlarda pil %15 veya altına indiğinde uyarı alın. |
+| Dynamic Island | Şarkı değiştiğinde veya BatteryHub’daki fare ya da klavye yeniden bağlandığında kısa bir bildirim görün. |
+| Performans modu | Ağ ve sensör ölçüm aralığını 3 saniyeden 6 saniyeye çıkarın. Kar ve masaüstü dostu daha düşük kare hızında çalışır. |
+
+Bu beş seçeneği **[Ek özellikler](docs/KULLANIM.md#ek-özellikler)** bölümünden ayrı ayrı açıp kapatabilirsiniz. Sağdaki uygulama simgelerine sağ tıklayarak desteklenen uygulamaların kendi menülerini açabilirsiniz. Hoparlöre sağ tıklamak EarTrumpet menüsünü çağırır.
+
+## Donanım paneli ve oyun modu
+
+Sol adada pil simgelerinin yanındaki donanım göstergesinin üzerinde bekleyin veya sol adaya sağ tıklayın. **Donanım** panelinde bir satır seçerek o değeri çubuğa taşıyın. **Düzenle** ile kullanmadığınız satırları gizleyin. Sensör yoksa **Veri yok** görünür.
+
+**Başlat simgesine sağ tık → Otomatik oyun modu** varsayılan olarak açıktır. Öndeki oyun tanındığında o ekrandaki adalar gizlenir. Alt+Tab ile normal bir pencereye döndüğünüzde önceki görünüm geri gelir. Tanınmayan pencereli bir oyun için dock simgesine sağ tıklayıp **Oyun olarak tanı** seçeneğini açabilirsiniz.
+
+[Hangi ölçümler kullanılabilir ve oyunlar nasıl algılanır?](docs/KULLANIM.md#donanım-paneli)
+
 ## Masaüstü arkadaşları ve kar
 
 **Başlat simgesine sağ tık → Boyut, renk ve stil** yolunu izleyin. Kedi, köpek, tavşan, tilki, panda, penguen, civciv veya kurbağa seçin. **Petsiz** hayvanı gizler. **Masaüstünde kar** seçeneği bağımsızdır. İlk açılışta köpek ve kar etkindir. Seçimler mevcut görünüm ayarlarıyla birlikte kaydedilir.
@@ -41,7 +65,7 @@ Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve 
 1. **[Windows 11 x64 için adalar.exe indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/adalar.exe)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
 2. İmzasız EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\adalar.exe --lisans` çalıştırın. Özgün ADALAR veya eski bir Plus sürümü açıksa önce **Adaları kapat** seçeneğini kullanın. İki sürüm aynı ayarları ve tek örnek denetimini paylaşır.
 3. `adalar.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
-4. Ortadaki Başlat simgesine sağ tıklayın. **Boyut, renk ve stil** bölümünden görünüm seçin. Otomatik başlangıcı isterseniz **PC açılınca adalar gelsin** seçeneğini etkinleştirin.
+4. Başlat menüsündeki dişliye tıklayın. **Görünüm** bölümünden tema seçin. Otomatik başlangıç için **Genel → Windows açıldığında başlat** seçeneğini etkinleştirin.
 
 **Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Adaları kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\adalar.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
 

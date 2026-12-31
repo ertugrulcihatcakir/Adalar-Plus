@@ -87,18 +87,31 @@ mod hub_tests {
 
 pub fn start(notify: HWND) {
     let target = notify.0 as isize;
-    let _ = std::thread::Builder::new().stack_size(128 * 1024).spawn(move || {
+    let _ = std::thread::Builder::new().stack_size(1024 * 1024).spawn(move || {
         let gpu = Gpu::open();
+        let mut sampler=crate::hardware::Sampler::new();
+        let mut traffic=crate::extras::Traffic::default();
+        let mut skipped=0;
         let path = hub_path();
         let configured = start_hub(path.as_deref());
         let mut headset_asked: Option<Instant> = None;
         let mut keyboard_asked: Option<Instant> = None;
         let mut keyboard_at: Option<Instant> = None;
         loop {
+            if crate::hardware::PLAYING.load(Relaxed) && skipped<4 {
+                skipped+=1;
+                std::thread::sleep(Duration::from_secs(3));
+                continue;
+            }
+            skipped=0;
             let mut changed = false;
             let mut set = |slot: &AtomicI32, v: i32| changed |= slot.swap(v, Relaxed) != v;
-            if VISIBLE.load(Relaxed) {
-                set(&GPU, gpu.as_ref().and_then(|g| g.temperature()).unwrap_or(-1));
+            let sampling=VISIBLE.load(Relaxed);
+            traffic.update(sampling);
+            if sampling {
+                let (heat,fan)=gpu.as_ref().and_then(|g|g.stats()).unwrap_or((-1,-1));
+                set(&GPU,heat);
+                sampler.read(heat,fan);
             }
             // Sık sormak klavyeyi uyanık tutar; pil zaten yavaş değişir. Bilinmiyorsa daha sık dene.
             let due = |at: Option<Instant>, slot: &AtomicI32| {
@@ -127,12 +140,13 @@ pub fn start(notify: HWND) {
                 }
             }
             if hub && !HUB.swap(true, Relaxed) { changed = true; }
-            if changed {
+            if changed || sampling {
                 unsafe {
                     let _ = PostMessageW(Some(HWND(target as _)), WM_APP, WPARAM(0), LPARAM(0));
                 }
             }
-            std::thread::sleep(Duration::from_secs(3));
+            let slow=crate::extras::enabled(crate::extras::ECO) && !crate::hardware::PLAYING.load(Relaxed);
+            std::thread::sleep(Duration::from_secs(if slow {6}else{3}));
         }
     });
 }
@@ -252,7 +266,7 @@ impl Gpu {
         }
     }
 
-    fn temperature(&self) -> Option<i32> {
+    fn stats(&self) -> Option<(i32,i32)> {
         let mut data = D3DKMT_ADAPTER_PERFDATA::default();
         let mut ask = D3DKMT_QUERYADAPTERINFO {
             hAdapter: self.0,
@@ -261,6 +275,14 @@ impl Gpu {
             PrivateDriverDataSize: size_of::<D3DKMT_ADAPTER_PERFDATA>() as u32,
         };
         let ok = unsafe { D3DKMTQueryAdapterInfo(&mut ask) }.is_ok();
-        (ok && data.Temperature > 0).then_some((data.Temperature as i32 + 5) / 10) // onda bir derece
+        if !ok {return None}
+        let temp=if (1..=1500).contains(&data.Temperature){(data.Temperature as i32+5)/10}else{-1};
+        let fan=if (1..=30000).contains(&data.FanRPM){data.FanRPM as i32}else{-1};
+        Some((temp,fan))
     }
+}
+
+#[cfg(test)]
+pub fn sample_for_test()->(i32,i32) {
+    Gpu::open().and_then(|gpu|gpu.stats()).unwrap_or((-1,-1))
 }

@@ -22,6 +22,11 @@ pub enum Act {
     Output(String),
     Volume(f32),
     Look,
+    Settings(usize),
+    Metric(usize,bool),
+    Extra(u32),
+    Microphone,
+    Controls,
     /// Görünüm çubuğu: (sıra, 0..1)
     Tune(usize, f32),
     LookReset,
@@ -31,6 +36,9 @@ pub enum Act {
     Shape(u8),
     Accent(u8),
     SmartHide,
+    Sensor(usize),
+    GameMode,
+    GameRule(String),
     OverlayWindows,
     OwnToasts,
     NoteOpen(u32, String),
@@ -197,6 +205,7 @@ impl Slider {
 // ---- Satırlı menü ----
 
 pub enum Row {
+    Switch(&'static str,bool,Act),
     Caption(String),
     Item { glyph: &'static str, text: String, note: String, on: bool, act: Act },
     Split(Vec<(String, bool, Act)>),
@@ -219,7 +228,7 @@ impl Row {
     fn height(&self) -> f32 {
         match self {
             Row::Caption(_) => 26.0,
-            Row::Item { .. } => 34.0,
+            Row::Switch(..) | Row::Item { .. } => 34.0,
             Row::Split(_) | Row::Colors(_) | Row::Paints(_) => 38.0,
             Row::Volume | Row::Tune(..) | Row::Mix(..) => SLIDER,
         }
@@ -229,6 +238,7 @@ impl Row {
 const PAD: f32 = 8.0;
 
 pub struct List {
+    pub settings: Option<usize>,
     rows: Vec<Row>,
     width: f32,
     hover: Option<(usize, usize)>,
@@ -238,8 +248,11 @@ pub struct List {
 }
 
 impl List {
+    fn origin(&self)->(f32,f32){
+        if self.settings.is_some(){(158.0,48.0)}else{(PAD,PAD)}
+    }
     pub fn new(width: f32, rows: Vec<Row>, volume: f32) -> List {
-        List { rows, width, hover: None, glow: Spring::new(0.0, 500.0, 0.0), slider: Slider::new(volume), tunes: vec![] }
+        List { settings:None, rows, width, hover: None, glow: Spring::new(0.0, 500.0, 0.0), slider: Slider::new(volume), tunes: vec![] }
     }
 
     /// İçerik değişti ama menü açık kalıyor.
@@ -251,17 +264,22 @@ impl List {
         if x < PAD || x >= self.width - PAD {
             return None;
         }
-        let mut top = PAD;
+        let (left,mut top) = self.origin();
+        if x < left {
+            if y < 56.0 || x >= left-12.0 {return None}
+            let n=((y-56.0)/40.0) as usize;
+            return (n<crate::settings::TABS.len()).then_some((usize::MAX,n))
+        }
         for (i, row) in self.rows.iter().enumerate() {
             let h = row.height();
             if y >= top && y < top + h {
                 return match row {
                     Row::Caption(_) => None,
                     Row::Split(parts) => {
-                        Some((i, ((x - PAD) / (self.width - PAD * 2.0) * parts.len() as f32) as usize))
+                        Some((i, ((x - left) / (self.width - left - PAD) * parts.len() as f32) as usize))
                     }
-                    Row::Paints(_) => Some((i, ((x - PAD) / (self.width - PAD * 2.0) * 8.0) as usize)),
-                    Row::Colors(_) => Some((i, ((x - PAD) / (self.width - PAD * 2.0) * ACCENTS as f32) as usize)),
+                    Row::Paints(_) => Some((i, ((x - left) / (self.width - left - PAD) * 8.0) as usize)),
+                    Row::Colors(_) => Some((i, ((x - left) / (self.width - left - PAD) * ACCENTS as f32) as usize)),
                     _ => Some((i, 0)),
                 };
             }
@@ -273,7 +291,8 @@ impl List {
 
 impl View for List {
     fn size(&self) -> (f32, f32) {
-        (self.width, self.rows.iter().map(Row::height).sum::<f32>() + PAD * 2.0)
+        let height=self.rows.iter().map(Row::height).sum::<f32>() + self.origin().1 + PAD;
+        (self.width, if self.settings.is_some(){height.max(440.0)}else{height})
     }
 
     fn moved(&mut self, x: f32, y: f32) -> bool {
@@ -299,6 +318,7 @@ impl View for List {
 
     fn down(&mut self, x: f32, y: f32) -> Option<Act> {
         let (i, _) = self.at(x, y)?;
+        if i==usize::MAX {return None}
         match self.rows[i] {
             Row::Volume => Some(Act::Volume(self.slider.press(x))),
             Row::Tune(n, ..) | Row::Mix(n, ..) => Some(Act::Tune(n, self.tunes[n].press(x))),
@@ -316,8 +336,9 @@ impl View for List {
             return None;
         }
         let (i, n) = self.at(x, y)?;
+        if i==usize::MAX {return Some(Act::Settings(n))}
         match &self.rows[i] {
-            Row::Item { act, .. } => Some(act.clone()),
+            Row::Switch(_,_,act) | Row::Item { act, .. } => Some(act.clone()),
             Row::Split(parts) => parts.get(n).map(|p| p.2.clone()),
             Row::Paints(all) => all.get(n).map(|c| Act::Color(*c)),
             Row::Colors(_) => Some(Act::Accent(n as u8)),
@@ -328,12 +349,22 @@ impl View for List {
     fn paint(&mut self, g: &Gfx) {
         let (w, h) = self.size();
         g.panel(rect(0.0, 0.0, w, h), 18.0);
-        let (x, inner) = (PAD, w - PAD * 2.0);
-        let mut y = PAD;
+        let (x,mut y)=self.origin();
+        let inner=w-x-PAD;
+        if let Some(page)=self.settings {
+            crate::settings::sidebar(g,page,h,self.hover);
+        }
         let glow = self.glow.x;
         for (i, row) in self.rows.iter().enumerate() {
             let lit = |n: usize| if self.hover == Some((i, n)) { glow } else { 0.0 };
             match row {
+                Row::Switch(label,on,_) => {
+                    hover_fill(g, rect(x,y+1.,inner,32.),10.,lit(0));
+                    g.text(label,&g.body,rect(x+10.,y,inner-65.,34.),pal().text);
+                    let left=x+inner-46.;
+                    g.fill(rect(left,y+8.,36.,18.),9.,if *on {pal().accent}else{pal().text.alpha(0.22)});
+                    g.fill(rect(left+if *on{21.}else{3.},y+11.,12.,12.),6.,if *on{Color(0.08,0.09,0.12,1.)}else{pal().text});
+                }
                 Row::Caption(text) => g.text(text, &g.label, rect(x + 10.0, y + 4.0, inner - 20.0, 20.0), pal().faint),
                 Row::Item { glyph, text, note, on, .. } => {
                     hover_fill(g, rect(x, y + 1.0, inner, 32.0), 10.0, lit(0));

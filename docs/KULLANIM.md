@@ -2,6 +2,33 @@
 
 [Başlangıç](../README.md) · [Entegrasyonlar](ENTEGRASYONLAR.md) · [Geliştirme](GELISTIRME.md)
 
+## Adalar Ayarları
+
+Başlat menüsündeki dişliye tıklayın veya Başlat simgesine sağ tıklayıp **Adalar Ayarları** seçeneğini açın. Değişiklikler anında uygulanır. Paneli kapatmak için dışarı tıklayın.
+
+- **Genel** bölümünden başlangıcı, bildirimleri, sabit kalmayı ve pencerelerin üzerine yerleşmeyi yönetin. Windows ayarlarına da buradan ulaşabilirsiniz.
+- **Görünüm** bölümünde tema, şekil, vurgu rengi ve dört boyut ve saydamlık ayarı bulunur. Buradaki sıfırlama masaüstü dostunu ve kar seçimini korur.
+- **Masaüstü** bölümünde dostunuzu seçin ve karı açıp kapatın.
+- **Donanım** bölümünde üstten sol adada gösterilen ölçümü seçin. Alttaki anahtarlar ayrıntı panelini düzenler. Gizli bir ölçümü üstten seçerseniz listede tekrar görünür.
+- **Oyun** bölümünde otomatik modu yönetin. Bir uygulama kuralına tıklamak o uygulamayı otomatik algılamaya döndürür.
+- **Ses ve ekran** bölümünde çıkış aygıtını ve ses düzeyini seçin. Uygulama sesleri ve ekran girişleri kendi panellerinde açılır.
+
+## Ek özellikler
+
+**Adalar Ayarları → Ek özellikler** bölümünde beş anahtarı ayrı ayrı kullanabilirsiniz. İlk kurulumda hepsi açıktır.
+
+- **Ağ hızı** sol adada etkin fiziksel ağ kartlarının son ölçüm aralığındaki toplam indirme ve yükleme hızını gösterir. Yerel ağ trafiği dahildir. İlk iki ölçüm tamamlanana kadar çizgi görürsünüz. Hız değerine tıklamak bu sekmeyi açar.
+- **Mikrofon düğmesi** Windows varsayılan kayıt aygıtını tek tıkla sessize alır veya açar. Düğmeyi gizlemek mikrofonun durumunu değiştirmez. Başka bir giriş aygıtı kullanan uygulamalar etkilenmez.
+- **Düşük pil uyarısı** şarja bağlı olmayan cihazlarda %15 ve altında bir kez gösterilir. Şarj başlarsa veya pil %20 üzerine çıkarsa yeniden etkinleşir.
+- **Dynamic Island** yeni şarkıyı ve BatteryHub üzerinden yeniden bağlanan fare veya klavyeyi kısa süreliğine gösterir. Oyun sırasında ve başka bir panel açıkken araya girmez.
+- **Performans modu** sensör ve ağ ölçüm aralığını 3 saniyeden 6 saniyeye, masaüstü animasyonlarının kare aralığını 60 ms yerine 100 ms olacak şekilde ayarlar. Kar ve masaüstü dostu açık kalabilir.
+
+Solda yer azaldığında önce ağ hızı, sonra mikrofon düğmesi gizlenir. Mikrofon kontrolü ayarlarda da kullanılabilir.
+
+## Sağdaki simgeler
+
+Saatin yanındaki bir uygulama simgesine sağ tıklayarak uygulamanın kendi menüsünü açabilirsiniz. Hoparlöre sağ tıklamak EarTrumpet menüsünü ister. Uygulamanın Windows bildirim alanında bir sağ tık menüsü sunması gerekir. Okun üzerine sağ tıklarsanız Adalar menüsü açılır.
+
 ## İlk beş dakika
 
 1. Başlat simgesini sağ tıklayın. Temaya göre bu simge dört kare, çam ağacı veya piksel figürü şeklinde olabilir.
@@ -9,6 +36,29 @@
 3. Simgeyi sağ tıklayarak bir uygulamayı dock’a sabitleyin. Sürükleyerek sırasını değiştirin. Programın açık pencerelerini görmek için imleci simgenin üzerinde bekletin.
 4. Büyütülmüş pencerenin altında ayrı alan istiyorsanız **Adaları sabit tut** açıkken **Pencerelerin üzerinde göster** seçimini kaldırın. Alttaki bir web düğmesi adanın arkasında kalıyorsa da bu ayarı kullanın.
 5. Hoparlör, ok ve saat düğmelerini deneyin. Sağ şeritte istediğiniz bir uygulama görünmüyorsa Windows’un kendi bildirim alanında görünür olduğundan emin olun.
+
+## Donanım paneli
+
+Sol adanın üçüncü göstergesi varsayılan olarak GPU sıcaklığını gösterir. İmleci üzerinde kısa süre bekletmek geçici önizlemeyi açar. Göstergeye tıklamak veya sol adaya sağ tıklamak paneli açık tutar. Paneli kapatmak için dışarı tıklayın. Pil göstergelerine sol tıklamak eski denetim menüsünü açar.
+
+Bir satıra tıklamak o ölçümü sol adaya yerleştirir. **Düzenle** ile görünür satırları seçip **Tamam** düğmesine basın. En az bir satır görünür kalır. Satır gizlemek veri toplamayı kapatmaz. Son 30 örnek yalnızca bellekte tutulur. Grafiklerdeki renkler görsel göstergedir, donanım üreticisinin sıcaklık sınırlarını temsil etmez.
+
+| Ölçüm | Kaynak ve sınırlar |
+| --- | --- |
+| CPU ve RAM kullanımı | Windows sistem sayaçları, toplam kullanım yüzdesi. CPU için iki örnek gerekir. |
+| GPU sıcaklığı ve fan | Ana ekranı süren kartın Windows sürücüsü. Sıfır veya eksik fan verisi duruş ile desteklenmeyen sensörü ayırt ettirmediği için boş gösterilir. |
+| SSD | Windows depolama sürücüsünün bildirdiği sıcaklık. İlk sekiz fiziksel sürücü arasından mekanik arama gecikmesi bildirmeyenlerin en yüksek geçerli değeri alınır. |
+| CPU ve RAM sıcaklığı | İsteğe bağlı LibreHardwareMonitor veya Open Hardware Monitor yerel WMI sensörleri. CPU paket ve çekirdekleri, DIMM sensörleri ve desteklenen SSD sensörleri için en yüksek eşleşen değer gösterilir. |
+
+Adalar görünürken ölçümler yaklaşık 3 saniyede bir, performans modunda 6 saniyede bir yenilenir. Windows disk sorgusu her 5 ölçümde bir yapılır. WMI sağlayıcısı bulunamazsa 20 ölçüm sonra yeniden denenir. Uygulama sensör sürücüsü kurmaz. Sensör, izin veya uyumlu sağlayıcı yoksa **Veri yok** gösterilir.
+
+## Otomatik oyun modu
+
+Windows tarafından görülebilen ön plan uygulamasının adı ve kurulum yolu kullanılır. Roblox Player, CS2, Valorant ve bazı Steam, Epic, Xbox ve EA oyunları pencereli modda da tanınır. Algılama her oyunu kapsamaz. Dock üzerinde çalışan uygulamanın simgesine sağ tıklayıp **Oyun olarak tanı** seçimini değiştirerek istisna ekleyin. Çubuk zaten gizliyse önce Alt+Tab ile başka bir uygulamaya geçin.
+
+Oyun öndeyken ilgili ekranda fareyi aşağı götürmek adaları açmaz. Kar ve hayvan çizimi durur, donanım sorguları bekler, pil kontrol döngüsü seyrekleşir. Alt+Tab ile diğer pencereye geçince normal görünürlük kuralları uygulanır. Başlat simgesinin sağ tık menüsünden **Otomatik oyun modu** kapatılabilir. Tam ekran video ve uygulamalarda mevcut otomatik gizlenme devam eder.
+
+Seçimler Windows kullanıcı profilindeki Software\Adalar altında SensorPanel, GameMode ve GameRules değerlerinde tutulur. Oyun istisnaları uygulama yolu veya kimliği içerebilir.
 
 ## Dosya, medya ve bildirimler
 

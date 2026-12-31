@@ -36,6 +36,10 @@ mod shell;
 mod start;
 mod theme;
 mod winter;
+mod game;
+mod hardware;
+mod extras;
+mod settings;
 mod liquid;
 mod toasts;
 mod trash;
@@ -111,6 +115,7 @@ const CONVERTED: u32 = WM_APP + 15; // dönüştürme ilerledi ya da bitti
 const PHONED: u32 = WM_APP + 16; // telefondan haber var
 const EXPLORED: u32 = WM_APP + 18; // Gezgin'deki seçili dosya geldi
 const AUDIO_FALLBACK: u32 = WM_APP + 20;
+const MENU_FAILED: u32 = WM_APP + 21;
 const MODELLED: u32 = WM_APP + 19; // 3D model okundu
 const PLACES: u32 = WM_APP + 14; // hızlı erişim listesi geldi
 const FILES: u32 = WM_APP + 13; // indirilenler listesi ya da resmi geldi
@@ -190,7 +195,7 @@ extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
         WM_KEYDOWN => push(Event::Key(w.0 as u16)),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         keys::ESCAPE if shelf::cancel() => {}
-        WM_APP..=AUDIO_FALLBACK => push(Event::Message(msg, w.0)),
+        WM_APP..=MENU_FAILED => push(Event::Message(msg, w.0)),
         WM_TIMER if w.0 == 3 => push(Event::Winter),
         WM_TIMER => push(if w.0 == 1 { Event::Tick } else { Event::Poll }),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => push(Event::Wallpaper),
@@ -267,6 +272,13 @@ impl Panel {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
         self.surface = None;
+    }
+}
+
+impl Screen {
+    fn left_width(&self,look:&Look)->f32 {
+        let room=(self.m.area.right-self.m.area.left) as f32/(2.*self.m.scale*look.size)-self.dock.half()-MARGIN-GAP;
+        extras::width(room)
     }
 }
 
@@ -393,8 +405,10 @@ enum Kind {
     Calendar,
     Tray,
     Control,
+    Hardware,
     System,
     Look,
+    Settings(usize),
     Power,
     App(usize),
     Dock(String),
@@ -411,6 +425,7 @@ enum Kind {
 }
 
 struct Views {
+    hardware: hardware::Panel,
     start: Start,
     center: Center,
     tray: Tray,
@@ -426,6 +441,7 @@ struct Views {
 impl Views {
     fn get(&mut self, k: &Kind) -> &mut dyn View {
         match k {
+            Kind::Hardware => &mut self.hardware,
             Kind::Start => &mut self.start,
             Kind::Calendar => &mut self.center,
             Kind::Tray => &mut self.tray,
@@ -450,6 +466,10 @@ struct Gauge {
 }
 
 struct App {
+    game: game::Mode,
+    sensor_hover: Option<(usize,Instant)>,
+    sensor_leave: Option<Instant>,
+    sensor_pinned: bool,
     overlay_windows: bool,
     ear_until: Instant,
     strip: pinned::Strip,
@@ -492,6 +512,7 @@ struct App {
     note_until: Instant,
     notes: Vec<Note>, // sırasını bekleyenler
     unread: bool,
+    muted: Option<bool>,
     warned: [bool; 2],
     find_text: String, // arama kutusu bununla açılır
     skip_click: bool, // çift tıklamanın ikinci bırakışı
@@ -595,6 +616,7 @@ fn main() -> Result<()> {
         SHELL_HOOK.store(RegisterWindowMessageW(w!("SHELLHOOK")), Relaxed);
         let _ = RegisterShellHookWindow(main);
         SetTimer(Some(main), 1, 120, None);
+        extras::load();
         sensors::start(main);
         keys::listen(main);
         monitor::refresh(main, INPUTS);
@@ -622,12 +644,14 @@ impl App {
         toasts::start(popup.panel.hwnd, NOTES);
         let player = media::start(popup.panel.hwnd, MEDIA);
         let mut app = App {
+            game:game::Mode::load(),
+            sensor_hover:None, sensor_leave:None, sensor_pinned:false,
             overlay_windows: shell::read_setting(shell::SETTINGS, w!("OverlayWindows")).as_deref() != Some("0"),
             ear_until: Instant::now(),
             strip: pinned::Strip::new(),
             screens: vec![],
             kind: Kind::Calendar,
-            views: Views { start, center: Center::new(), tray: Tray::new(), list: List::new(260.0, vec![], 0.0), find, shelf, files, places, phone: phone::Phone::new(), model: Default::default() },
+            views: Views { hardware:hardware::Panel::load(), start, center: Center::new(), tray: Tray::new(), list: List::new(260.0, vec![], 0.0), find, shelf, files, places, phone: phone::Phone::new(), model: Default::default() },
             before: HWND::default(),
             card: Overlay::new(420.0)?,
             cards: Cards::new(),
@@ -662,6 +686,7 @@ impl App {
             note_until: Instant::now(),
             notes: vec![],
             unread: false,
+            muted: audio::microphone(false).ok(),
             warned: [false; 2],
             find_text: String::new(),
             skip_click: false,
@@ -867,6 +892,9 @@ impl App {
                 }
                 From::Island(s, i) => {
                     self.screens[s].panels[i].hover.to = 1.0;
+                    if i==LEFT && (STAT*2. ..LEFT_WIDTH-5.).contains(&self.island_x(s,i,x)) && !self.popup.open {
+                        self.sensor_hover.get_or_insert((s,Instant::now()));
+                    } else { self.sensor_hover=None; }
                     if i == MUSIC {
                         let hot = music_button(self.island_x(s, MUSIC, x));
                         if hot != self.music_hot {
@@ -903,6 +931,7 @@ impl App {
                 From::Note => self.note.redraw |= self.note_view.left(),
                 From::Island(s, i) => {
                     self.screens[s].panels[i].hover.to = 0.0;
+                    if i==LEFT { self.sensor_hover=None; }
                     self.music_hot = self.music_hot.filter(|_| i != MUSIC);
                     if i == DOCK {
                         self.screens[s].dock.left();
@@ -944,7 +973,7 @@ impl App {
                     if let Some(act) = self.views.get(&self.kind).click(x, y) {
                         self.act(act);
                     }
-                    if self.kind == Kind::Look {
+                    if matches!(self.kind,Kind::Look | Kind::Settings(1)) {
                         self.look.save();
                     }
                 }
@@ -974,7 +1003,18 @@ impl App {
                         self.act(act);
                     }
                 }
-                From::Island(s, LEFT) => self.toggle(Kind::Control, s, None),
+                From::Island(s, LEFT) => self.toggle(Kind::Hardware, s, None),
+                From::Island(s, ARROW) => {
+                    let pos = self.island_x(s, ARROW, x);
+                    let sound = self.strip.width()..self.strip.width() + 34.0;
+                    let icon = self.strip.at(pos).or_else(|| sound.contains(&pos).then_some(pinned::EAR));
+                    if let Some(label) = icon.map(str::to_owned) {
+                        self.close_popup();
+                        pinned::context(label, self.window().0 as isize, s);
+                    } else {
+                        self.toggle(Kind::System, s, None);
+                    }
+                }
                 From::Island(s, MUSIC) => self.toggle(Kind::Mixer, s, Some(cursor().x)),
                 From::Island(s, DOCK) => {
                     let x = self.dock_x(s, x);
@@ -1062,6 +1102,7 @@ impl App {
     fn message(&mut self, m: u32, w: usize) {
         match m {
             WM_APP => self.read_gauges(),
+            MENU_FAILED => self.tell("Simge menüsü açılamadı."),
             AUDIO_FALLBACK if w < self.screens.len() => self.toggle(Kind::Tray, w, None),
             READY => {
                 if let Some(s) = self.screens.get(self.popup.screen) {
@@ -1208,6 +1249,16 @@ impl App {
 
     fn click_island(&mut self, s: usize, i: usize, x: i32) {
         match i {
+            LEFT if self.island_x(s,i,x)>=LEFT_WIDTH-5. && self.screens[s].left_width(&self.look)>LEFT_WIDTH => {
+                self.popup.screen=s;
+                if extras::enabled(extras::MIC) && self.island_x(s,i,x)<LEFT_WIDTH+29. {
+                    self.act(Act::Microphone);
+                }else{self.act(Act::Settings(6));}
+            }
+            LEFT if self.island_x(s,i,x)>=2.*STAT => {
+                if self.popup.open && self.kind==Kind::Hardware && !self.sensor_pinned {self.sensor_pinned=true;}
+                else {self.toggle(Kind::Hardware,s,None);}
+            }
             LEFT => self.toggle(Kind::Control, s, None),
             ARROW => {
                 let pos = self.island_x(s, ARROW, x);
@@ -1398,7 +1449,7 @@ impl App {
         let m = &self.screens[s].m;
         let px = |v: f32| (v * m.scale) as i32;
         let center = center.unwrap_or(match kind {
-            Kind::Control => m.area.left, // kenara yaslanır
+            Kind::Control | Kind::Hardware => m.area.left, // kenara yaslanır
             Kind::Calendar | Kind::System => m.area.right,
             Kind::Shelf => m.area.right - px((MARGIN + clock_width(&self.look) + GAP * 2.0 + self.strip.width() + SOUND_WIDTH + SHELF_WIDTH / 2.0) * self.look.size),
             Kind::Tray => m.area.right - px((MARGIN + clock_width(&self.look) + GAP + SOUND_WIDTH / 2.0) * self.look.size),
@@ -1416,8 +1467,12 @@ impl App {
         if front != self.window() {
             self.before = front;
         }
+        self.sensor_hover=None;
+        self.sensor_leave=None;
+        self.sensor_pinned=true;
         self.kind = kind;
         match &self.kind {
+            Kind::Hardware => {},
             Kind::Start => self.views.start.open(),
             Kind::Find => {
                 rates::refresh(self.window(), FOUND);
@@ -1464,9 +1519,10 @@ impl App {
                 self.views.tray.refresh(&self.g);
             }
             k => {
-                let width = if matches!(k, Kind::Control | Kind::Look) { 290.0 } else { 244.0 };
+                let width = if matches!(k,Kind::Settings(_)){544.0} else if matches!(k, Kind::Control | Kind::Look) { 290.0 } else { 244.0 };
                 self.views.list = List::new(width, self.rows(), audio::volume());
-                if *k == Kind::Look {
+                if let Kind::Settings(page)=k {self.views.list.settings=Some(*page);}
+                if matches!(k,Kind::Look | Kind::Settings(1)) {
                     self.views.list.tunes = (0..4).map(|n| Slider::new(self.look.part(n))).collect();
                 }
                 if *k == Kind::Control {
@@ -1515,8 +1571,13 @@ impl App {
     }
 
     fn rows(&self) -> Vec<Row> {
+        self.rows_for(&self.kind)
+    }
+
+    fn rows_for(&self,kind:&Kind) -> Vec<Row> {
         let screens = self.screens.len();
-        match &self.kind {
+        match kind {
+            Kind::Settings(page)=>self.settings_rows(*page),
             Kind::Control => {
                 let mut rows = vec![];
                 if self.console.active || (screens > 1 && Console::candidate().is_some()) {
@@ -1557,6 +1618,7 @@ impl App {
                 rows.push(Row::Volume);
                 rows.push(item("\u{E9E9}", "Uygulama sesleri", Act::Mixer));
                 rows.push(item("\u{E790}", "Boyut, renk ve stil", Act::Look));
+                rows.push(item("\u{E713}", "Adalar Ayarları", Act::Settings(0)));
                 rows
             }
             Kind::Look => vec![
@@ -1576,6 +1638,8 @@ impl App {
                 item("\u{E777}", "Varsayılana dön", Act::LookReset),
             ],
             Kind::System => vec![
+                item("\u{E713}", "Adalar Ayarları", Act::Settings(0)),
+                toggle("\u{E7FC}", "Otomatik oyun modu", self.game.enabled, Act::GameMode),
                 Row::Item { glyph: "\u{EF3C}", text: "Renk seç".into(), note: "Win+Shift+C".into(), on: false, act: Act::PickColor },
                 item("\u{E896}", "İndirilenler", Act::Files),
                 item("\u{E7B8}", "Dosya rafı", Act::Shelf),
@@ -1677,6 +1741,9 @@ impl App {
                     rows.insert(0, item("\u{E823}", "Hızlı erişim", Act::Places));
                 }
                 rows.push(self.pin_row(key, known.map_or(&i.name, |a| &a.name), &link));
+                if open>0 && !explorer {
+                    rows.push(toggle("\u{E7FC}", "Oyun olarak tanı", self.game.marked(key), Act::GameRule(key.clone())));
+                }
                 if open == 1 && screens > 1 {
                     rows.push(item("\u{E7F4}", "Diğer ekrana taşı", Act::NextScreen(i.windows[0])));
                 }
@@ -1704,7 +1771,7 @@ impl App {
 
     /// Açık menünün satırlarını yeniler (seçim ya da monitör bilgisi değişti).
     fn refresh_menu(&mut self) {
-        if self.popup.open && matches!(self.kind, Kind::Control | Kind::System | Kind::Look | Kind::Mixer) {
+        if self.popup.open && matches!(self.kind, Kind::Control | Kind::System | Kind::Look | Kind::Settings(_) | Kind::Mixer) {
             let rows = self.rows();
             self.views.list.replace(rows);
             self.popup.redraw = true;
@@ -1744,6 +1811,32 @@ impl App {
                 audio::set_volume(v);
                 self.popup.redraw = true;
                 return;
+            }
+            Act::Settings(page) => {
+                let s=self.popup.screen;
+                let area=self.screens[s].m.area;
+                return self.open(Kind::Settings(page),s,(area.left+area.right)/2,self.above(s));
+            }
+            Act::Controls => return self.open(Kind::Control,self.popup.screen,self.popup.center,self.popup.bottom),
+            Act::Extra(flag) => {
+                extras::toggle(flag);
+                if flag==extras::ECO {self.winter=Default::default();}
+                if flag==extras::ALERT {self.warned=[false;2];}
+                self.read_gauges();
+                for s in &mut self.screens {s.panels[MUSIC].dirty=true;}
+                self.arrange();
+                return self.refresh_menu();
+            }
+            Act::Microphone => {
+                self.muted=audio::microphone(true).ok();
+                for s in &mut self.screens {s.panels[LEFT].dirty=true;}
+                self.tell_for(match self.muted {Some(true)=>"Mikrofon kapalı",Some(false)=>"Mikrofon açık",None=>"Mikrofon değiştirilemedi"},1600);
+                return self.refresh_menu();
+            }
+            Act::Metric(i,visibility) => {
+                self.views.hardware.configure(i,visibility);
+                self.read_gauges();
+                return self.refresh_menu();
             }
             Act::Look => return self.open(Kind::Look, self.popup.screen, self.popup.center, self.popup.bottom),
             Act::Tune(n, part) if self.kind == Kind::Mixer => {
@@ -1879,6 +1972,22 @@ impl App {
                 self.ticks = 0;
                 return self.refresh_menu();
             }
+            Act::Sensor(i) => {
+                self.sensor_pinned=true;
+                self.views.hardware.change(i);
+                self.read_gauges();
+                return;
+            }
+            Act::GameMode => {
+                self.game.toggle();
+                self.ticks=0;
+                return self.refresh_menu();
+            }
+            Act::GameRule(ref key) => {
+                self.game.flip(key.clone());
+                self.ticks=0;
+                if matches!(self.kind,Kind::Settings(_)){return self.refresh_menu();}
+            }
             Act::SmartHide => {
                 self.look.smart = !self.look.smart;
                 self.look.save();
@@ -1918,7 +2027,9 @@ impl App {
                 return;
             }
             Act::LookReset => {
+                let desktop=(self.look.pet,self.look.snow);
                 self.look = Look { smart: self.look.smart, toasts: self.look.toasts, ..Look::DEFAULT };
+                if matches!(self.kind,Kind::Settings(_)){(self.look.pet,self.look.snow)=desktop;}
                 for (n, t) in self.views.list.tunes.iter_mut().enumerate() {
                     t.set(self.look.part(n));
                 }
@@ -2128,7 +2239,7 @@ impl App {
         if self.popup.open {
             match self.kind {
                 Kind::Tray => return self.views.tray.slider.set(level),
-                Kind::Control => return self.views.list.slider.set(level),
+                Kind::Control | Kind::Settings(_) => return self.views.list.slider.set(level),
                 _ => {}
             }
         }
@@ -2162,6 +2273,7 @@ impl App {
     }
 
     fn show_bubble(&mut self, s: usize, center: i32, ms: u64) {
+        if self.screens[s].full { return; }
         let lift = if self.popup.open { 0 } else { (dock::LABEL_ROOM * self.screens[s].m.scale) as i32 };
         let bottom = self.above(s) - lift;
         self.bubble.show(s, center, bottom);
@@ -2177,6 +2289,7 @@ impl App {
         if self.popup.open && self.kind == Kind::Calendar {
             return toasts::ask(toasts::Ask::List); // zaten listeye bakıyor
         }
+        if hardware::PLAYING.load(Relaxed) { return; }
         self.notes.push(n);
         if !self.note.open {
             self.next_note(None);
@@ -2219,9 +2332,19 @@ impl App {
 
     // ---- Müzik ----
 
+    fn pulse(&mut self,text:String){
+        if self.popup.open || self.bubble.open || self.note.open || hardware::PLAYING.load(Relaxed){return}
+        let p=cursor();
+        let Some(s)=self.screens.iter().position(|s|inside(&s.m.area,p)&&!s.full) else{return};
+        let a=self.screens[s].m.area;
+        self.bubble_view.text=Some(text);
+        self.show_bubble(s,(a.left+a.right)/2,2400);
+    }
+
     fn read_music(&mut self) {
         let mut now = media::NOW.lock().unwrap();
         let old = self.music.take();
+        let changed=extras::enabled(extras::DYNAMIC) && now.as_ref().is_some_and(|t|t.playing && !t.title.is_empty() && old.as_ref().is_none_or(|o|o.title!=t.title || o.artist!=t.artist));
         self.music = now.as_mut().filter(|t| !t.title.is_empty()).map(|t| {
             let same = old.as_ref().is_some_and(|o| o.playing == t.playing && o.title == t.title);
             Music {
@@ -2234,6 +2357,9 @@ impl App {
             }
         });
         drop(now);
+        if changed {
+            if let Some(m)=&self.music {self.pulse(format!("♫  {}  {}",m.title,m.artist));}
+        }
         if self.kind == Kind::Mixer {
             self.refresh_menu();
         }
@@ -2339,6 +2465,23 @@ impl App {
 
     /// Saniyede birkaç kez: saat, açık pencereler ve gizlenme kararı.
     fn tick(&mut self) {
+        if let Some((s,since))=self.sensor_hover {
+            if since.elapsed().as_millis()>=320 {
+                self.sensor_hover=None;
+                if !self.popup.open && self.screens.get(s).is_some_and(|m|m.visible && m.panels[LEFT].hover.to>0.) {
+                    self.toggle(Kind::Hardware,s,None);
+                    self.sensor_pinned=false;
+                }
+            }
+        }
+        if self.popup.open && self.kind==Kind::Hardware && !self.sensor_pinned {
+            let point=cursor();
+            if self.popup.contains(point) || self.screens.get(self.popup.screen).is_some_and(|s|inside(&shell::window_rect(s.panels[LEFT].hwnd),point)) {
+                self.sensor_leave=None;
+            }else if self.sensor_leave.get_or_insert_with(Instant::now).elapsed().as_millis()>240{
+                self.close_popup();
+            }
+        }
         let front = unsafe { GetForegroundWindow() };
         if self.popup.open && self.kind == Kind::Calendar {
             self.popup.redraw |= self.views.center.calendar.tick();
@@ -2377,6 +2520,8 @@ impl App {
             self.popup.redraw |= self.views.tray.refresh(&self.g);
         }
         let open = shell::app_windows();
+        let gaming = self.game.active(front,&open);
+        let mut pause=gaming;
         for s in &mut self.screens {
             self.g.scale = s.m.scale;
             if s.dock.sync(&self.g, &open) {
@@ -2385,9 +2530,20 @@ impl App {
             // Tam ekran oyun ya da video varsa o ekranda çekil.
             let here = |h: HWND| shell::monitor_of(h) == s.m.handle;
             let first = open.iter().map(|w| w.hwnd).find(|h| !unsafe { IsIconic(*h).as_bool() } && here(*h));
-            s.full = [Some(front).filter(|h| here(*h)), first].into_iter().flatten().any(|h| shell::covers(h, &s.m.area));
+            let fullscreen = [Some(front).filter(|h| here(*h)), first].into_iter().flatten().any(|h| shell::covers(h, &s.m.area));
+            s.full = fullscreen || (gaming && here(front));
+            pause |= fullscreen && here(front);
+            if s.full && (s.visible || s.panels.iter().any(|p| p.show.x>0.)) {
+                for p in &mut s.panels {p.show.jump(0.);p.wait=0.;p.hover.jump(0.);p.hide();}
+            }
         }
-        self.winter.update(self.window(), &open, &self.look);
+        if hardware::PLAYING.swap(pause,Relaxed)!=pause && pause {
+            self.sensor_hover=None;
+            self.popup.close(); self.settle(); self.close_card(); self.bubble.close(); self.note.close();
+            self.notes.clear();
+            self.winter=Default::default();
+        }
+        if !pause { self.winter.update(self.window(), &open, &self.look); }
         self.windows = open.iter().map(|w| w.hwnd).collect();
         let asking = self.screens.iter().any(|s| s.dock.asking());
         if asking && !self.asked {
@@ -2427,7 +2583,8 @@ impl App {
             let top = a.bottom - px(self.look.height + MARGIN);
             let middle = (a.left + a.right) / 2;
             let dock = px(s.dock.half());
-            let music_end = a.left + px(MARGIN + LEFT_WIDTH + GAP + MUSIC_WIDTH);
+            let left_width=s.left_width(&self.look);
+            let music_end = a.left + px(MARGIN + left_width + GAP + MUSIC_WIDTH);
             let music = playing && music_end + px(GAP) < middle - dock;
 
             let here = inside(&a, p);
@@ -2438,7 +2595,7 @@ impl App {
             if s.edge >= enough || using || s.dock.asking() || (s.visible && here && p.y >= top - px(14.0)) {
                 s.keep = now + Duration::from_millis(450);
             }
-            let left = a.left + px(MARGIN + LEFT_WIDTH);
+            let left = a.left + px(MARGIN + left_width);
             let mut right = a.right - px(MARGIN + clock_width(&self.look) + GAP + self.strip.width() + SOUND_WIDTH);
             let shelf = filled && right - px(GAP * 2.0 + SHELF_WIDTH) > middle + dock;
             if shelf {
@@ -2462,6 +2619,7 @@ impl App {
             }
             shown |= s.visible;
         }
+        shown &= !hardware::PLAYING.load(Relaxed);
         if shown && !sensors::VISIBLE.swap(true, Relaxed) {
             self.read_gauges();
         }
@@ -2470,14 +2628,32 @@ impl App {
 
     fn read_gauges(&mut self) {
         if sensors::HUB.load(Relaxed) { self.gauges[0].glyph = "\u{E962}"; }
-        let raw = [sensors::HEADSET.load(Relaxed), sensors::KEYBOARD.load(Relaxed), sensors::GPU.load(Relaxed)];
-        self.check_batteries([raw[0], raw[1]]);
+        if self.popup.open && self.kind==Kind::Hardware {self.popup.redraw=true;}
+        let selected=self.views.hardware.selected;
+        let raw = [sensors::HEADSET.load(Relaxed), sensors::KEYBOARD.load(Relaxed), hardware::latest(selected)];
+        if extras::enabled(extras::MIC) || matches!(self.kind,Kind::Settings(6)) {
+            let mute=audio::microphone(false).ok();
+            if self.muted!=mute {
+                self.muted=mute;
+                if self.popup.open && self.kind==Kind::Settings(6){self.refresh_menu();}
+            }
+        }
+        if !hardware::PLAYING.load(Relaxed){
+            if extras::enabled(extras::ALERT){ self.check_batteries([raw[0], raw[1]]); }
+            if extras::enabled(extras::DYNAMIC) && sensors::HUB.load(Relaxed) {
+                for (i,level) in raw[..2].iter().enumerate(){
+                    if self.gauges[i].status==sensors::OFFLINE && *level>=0 {
+                        self.pulse(if i==0{"Fare bağlandı".into()}else{"Klavye bağlandı".into()});
+                    }
+                }
+            }
+        }
         for (g, v) in self.gauges.iter_mut().zip(raw) {
             g.status = v;
             g.known = v >= 0;
             g.charging = v >= 0 && !g.heat && v & CHARGING != 0;
-            let now = if v < 0 { 0.0 } else { (v & 0xFF) as f32 };
-            if (now - g.value.x).abs() < 5.0 {
+            let now = if v < 0 { 0.0 } else if g.heat {v as f32} else { (v & 0xFF) as f32 };
+            if g.heat || (now - g.value.x).abs() < 5.0 {
                 g.value.jump(now); // bir iki derece için saniyelerce çizim yapmaya değmez
             } else {
                 g.value.to = now;
@@ -2548,6 +2724,8 @@ impl App {
                 let face = Face {
                     look: &self.look,
                     pins: &self.strip,
+                    muted:self.muted,
+                    metric:self.views.hardware.selected,
                     gauges: &self.gauges,
                     time: &self.time,
                     music: self.music.as_ref(),
@@ -2628,6 +2806,8 @@ struct Face<'a> {
     unread: bool,
     sources: usize,
     shelf: usize,
+    muted:Option<bool>,
+    metric:usize,
     carrying: bool,
 }
 
@@ -2653,6 +2833,7 @@ fn clock_width(look: &Look) -> f32 {
 
 fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
     let Face { look, gauges, time, .. } = face;
+    let left_width=s.left_width(look);
     let p = &mut s.panels[i];
     if !std::mem::take(&mut p.dirty) {
         return;
@@ -2668,7 +2849,7 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
     let px = |v: f32| (v * g.scale).ceil() as i32;
     let room = 16.0; // yay hedefi aşınca ve gölge için
     let arrow_width = face.pins.width() + SOUND_WIDTH;
-    let body = [LEFT_WIDTH, 0.0, arrow_width, clock, MUSIC_WIDTH, SHELF_WIDTH][i];
+    let body = [left_width, 0.0, arrow_width, clock, MUSIC_WIDTH, SHELF_WIDTH][i];
     let (w, h) = if i == DOCK {
         // 64'ün katı: tek simge eklenince hemen yeniden ayırmasın
         ((px(s.dock.room()) + 63) / 64 * 64, px(height + MARGIN + dock::HEADROOM))
@@ -2682,7 +2863,7 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
         LEFT => a.left,
         DOCK => (a.left + a.right - w) / 2,
         ARROW => a.right - w - px(clock + GAP),
-        MUSIC => a.left + px(LEFT_WIDTH + GAP),
+        MUSIC => a.left + px(left_width + GAP),
         SHELF => a.right - w - px(clock + arrow_width + GAP * 2.0),
         _ => a.right - w,
     };
@@ -2706,7 +2887,10 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
             g.fill(rect(body - 14.0, 8.0, 6.0, 6.0), 3.0, pal().accent);
         }
         match i {
-            LEFT => paint_gauges(g, gauges, height),
+            LEFT => {
+                paint_gauges(g,gauges,height,face.metric);
+                extras::paint(g,height,left_width,face.muted);
+            }
             MUSIC => paint_music(g, face.music, face.hot, height, face.sources),
             SHELF => {
                 let p = pal();
@@ -2762,12 +2946,15 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
     }
 }
 
-fn paint_gauges(g: &Gfx, gauges: &[Gauge; 3], height: f32) {
+fn paint_gauges(g: &Gfx, gauges: &[Gauge; 3], height: f32, metric:usize) {
     let radius = 15f32.min((height - 9.0) / 2.0);
     for (i, item) in gauges.iter().enumerate() {
         let x = 11.0 + i as f32 * STAT;
         let v = item.value.x;
-        let (part, color) = if item.heat {
+        let (part, color) = if item.heat && metric!=0 {
+            let part=match metric{1|2=>v/100.,6=>v/4000.,_=> (v-25.)/65.};
+            (part,hardware::color(metric,v as i32))
+        }else if item.heat {
             // 30° boş, 90° dolu; ısındıkça yeşilden kırmızıya
             let hot = if v < 70.0 { pal().good.mix(pal().warn, (v - 50.0) / 20.0) } else { pal().warn.mix(pal().bad, (v - 70.0) / 13.0) };
             ((v - 30.0) / 60.0, hot)
@@ -2804,7 +2991,9 @@ fn paint_gauges(g: &Gfx, gauges: &[Gauge; 3], height: f32) {
             _ => g.ring(cx, cy, radius, amount, color),
         }
         let cy = if matches!(pal().style, LINEN | PIXEL | ARCADE) {cy - 3.} else {cy};
-        if pal().style==ARCADE {
+        if item.heat && metric!=0 {
+            g.text(["GPU","CPU","RAM","CPU","RAM","SSD","Fan"][metric],&g.middle,rect(cx-17.,cy-11.,34.,22.),pal().text);
+        }else if pal().style==ARCADE {
             let rows: &[&str] = match i {
                 0 => &["..###..",".#.+.#.","#..+..#","#..+..#","#.....#","#.....#","#.....#",".#...#.","..###.."],
                 1 => &["###########","#.........#","#.+.+.+.+.#","#.........#","#..+++++..#","#.........#","###########"],
@@ -2820,6 +3009,8 @@ fn paint_gauges(g: &Gfx, gauges: &[Gauge; 3], height: f32) {
                 sensors::OFFLINE => "×",
                 _ => "–",
             }.to_string(),
+            (_, true) if matches!(metric,1|2) => format!("%{v:.0}"),
+            (_, true) if metric==6 => format!("{v:.0}"),
             (_, true) => format!("{v:.0}°"),
             _ => format!("%{v:.0}"),
         };
@@ -2884,7 +3075,7 @@ fn design_preview() {
             g.text(THEMES[i as usize],&g.clock,rect(0.,y,104.,46.),Color(0.93,0.95,1.,1.));
             g.shift(104.,y);
             g.island(rect(0.,0.,264.,46.),0.);
-            paint_gauges(g,&gauges,46.);
+            paint_gauges(g,&gauges,46.,0);
             g.shift(380.,y);
             g.island(rect(0.,0.,96.,46.),0.);
             if i==ARCADE {pixel_time(g,"18:42",48.,16.);} else {g.text("18:42",&g.clock,rect(0.,4.,96.,22.),pal().text);}

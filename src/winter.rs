@@ -183,7 +183,7 @@ impl Scene {
             first: true,
         });
         unsafe {
-            SetTimer(Some(timer), 3, 60, None);
+            SetTimer(Some(timer), 3, if crate::extras::enabled(crate::extras::ECO){100}else{60}, None);
         }
     }
     pub fn paint(&mut self, g: &mut Gfx, look: &Look) {

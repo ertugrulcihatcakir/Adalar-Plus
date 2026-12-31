@@ -83,6 +83,14 @@ pub fn set_default(id: &str) -> bool {
     }
 }
 
+pub fn microphone(toggle:bool)->Result<bool>{
+    unsafe{
+        let v:IAudioEndpointVolume=devices()?.GetDefaultAudioEndpoint(eCapture,eMultimedia)?.Activate(CLSCTX_ALL,None)?;
+        if toggle {v.SetMute(!v.GetMute()?.as_bool(),std::ptr::null())?;}
+        Ok(v.GetMute()?.as_bool())
+    }
+}
+
 fn endpoint() -> Result<IAudioEndpointVolume> {
     unsafe { devices()?.GetDefaultAudioEndpoint(eRender, eMultimedia)?.Activate(CLSCTX_ALL, None) }
 }

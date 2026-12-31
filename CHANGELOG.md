@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.5.0 · Adalar Ayarları, donanım ve oyun modu
+
+- Başlat menüsündeki dişli, yedi sekmeli Adalar Ayarları panelini açar.
+- Sol adaya ağ hızı ve varsayılan mikrofonu sessize alma düğmesi eklendi.
+- Ek özellikler sekmesinden %15 pil uyarısı, Dynamic Island ve performans modu yönetilebilir.
+- Sağdaki simgelere sağ tıklamak desteklenen uygulamaların kendi menüsünü açar. TeamSpeak 3 simgesi bağlantı durumu değiştiğinde de tanınır.
+
+- Sol adaya seçilebilir ölçümler, mini grafikler ve donanım paneli eklendi.
+- Öndeki oyuna göre otomatik gizlenme, uygulama istisnaları ve masaüstü efektlerini duraklatma eklendi.
+
 ## 0.4.0 · Liquid Glass ve sekiz masaüstü arkadaşı
 
 - Liquid Glass teması, yansımalar ve duvar kâğıdından üretilen bulanık bir katman ekler. Açık uygulamalar canlı olarak bulanıklaştırılmaz.

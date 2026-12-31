@@ -521,7 +521,7 @@ impl View for Start {
             }
             Hit::Foot(0) => Some(self.search_files()),
             Hit::Foot(1) => Some(Act::Launch("explorer.exe".into())),
-            Hit::Foot(2) => Some(Act::Launch("ms-settings:".into())),
+            Hit::Foot(2) => Some(Act::Settings(0)),
             Hit::Foot(_) => Some(Act::PowerMenu),
         }
     }

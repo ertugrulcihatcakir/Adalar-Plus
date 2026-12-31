@@ -61,7 +61,7 @@ Aşağıdaki veriler örnektir. Gerçek cihaz kimlikleri gerekli değildir.
 | × | Bağlantı kesilmiş ya da ilgili cihaz kaydı yok |
 | – | Okuma geçersiz, güncel değil veya veri henüz yok |
 
-[Okuyucu](../src/sensors.rs) yaklaşık üç saniyede bir çalışır. Bir MiB üzerindeki, 180 saniyeden eski veya bozuk dosyaları kullanmaz. BatteryHub moduna geçildiğinde aynı oturumda kulaklık ve klavye için doğrudan USB sorgusu kesilir. Uygulama başlatılırken yapılandırma ve durum dosyası yoksa özgün ADALAR’ın desteklediği alıcılar kullanılır. Bu durumda ilk simge kulaklık olabilir. GPU sıcaklığı bağımsızdır.
+[Okuyucu](../src/sensors.rs) normalde yaklaşık 3 saniyede bir, performans modunda 6 saniyede bir çalışır. Oyun sırasında denetim seyrekleşir. Bir MiB üzerindeki, 180 saniyeden eski veya bozuk dosyaları kullanmaz. BatteryHub moduna geçildiğinde aynı oturumda kulaklık ve klavye için doğrudan USB sorgusu kesilir. Uygulama başlatılırken yapılandırma ve durum dosyası yoksa özgün ADALAR’ın desteklediği alıcılar kullanılır. Bu durumda ilk simge kulaklık olabilir. GPU sıcaklığı bağımsızdır.
 
 ## EarTrumpet
 
@@ -80,7 +80,7 @@ Pencerelerin üzerine yerleşme modunda ses mikseri açılmadan hemen önce çal
 - **Tek tık** Windows’un ilgili düğmesine erişilebilirlik çağrısı gönderir.
 - **EA app** çift tıklamada `shell:AppsFolder\ElectronicArts.EADesktop` üzerinden açılır.
 - **Steam** çift tıklamada `steam://open/main` bağlantısını çağırır. Steam’in kurulu olması ve protokolü kaydetmiş olması gerekir.
-- Discord, NVIDIA, Windows Güvenliği ve diğer görünür düğmelerin davranışı ilgili uygulamaya bağlıdır. Gizli simgelerin tamamı ve özgün sağ tık menüleri garanti edilmez.
+- Discord, NVIDIA, Windows Güvenliği ve diğer görünür düğmelerin davranışı ilgili uygulamaya bağlıdır. Adalar, görünür simgeye sağ tıklandığında Windows UI Automation üzerinden uygulamanın kendi menüsünü ister. Uygulama veya Explorer bu işlemi desteklemiyorsa menü açılmayabilir.
 - Windows 10’dan devralınan ok menüsü farklı bir yöntem kullanır. Windows 11’de boş veya eksik olabilir. Ana şeritteki simgelerden bağımsızdır.
 
 ## Dönüştürme ve donanım

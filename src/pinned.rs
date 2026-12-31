@@ -36,6 +36,7 @@ fn score(name: &str, path: &str, tip: &str) -> u8 {
     if name.starts_with("Sunbird") { return if tip.starts_with("Sunbird") {5} else {0} }
     if tip.starts_with("Sunbird") { return 0 }
     if (name == "EA app" && stem == "eadesktop")
+        || (name.starts_with("TeamSpeak 3 Client") && matches!(stem,"ts3client_win64"|"ts3client_win32"))
         || (name.starts_with("NVIDIA") && matches!(stem,"nvcontainer"|"nvdisplay.container"))
         || (name.starts_with("Windows Güvenliği") && stem=="securityhealthsystray") {return 4}
     let name = name.to_lowercase();
@@ -119,18 +120,31 @@ pub fn double(label:&str) -> bool {
 }
 
 pub fn invoke(label: String, target: isize, screen: usize) {
+    dispatch(label,target,screen,false);
+}
+
+pub fn context(label: String, target: isize, screen: usize) {
+    dispatch(label,target,screen,true);
+}
+
+fn dispatch(label: String, target: isize, screen: usize, context: bool) {
     std::thread::spawn(move || unsafe {
         let mut opened = false;
         if CoInitializeEx(None,COINIT_MULTITHREADED).is_ok() {
             if let Some((_,e)) = buttons().unwrap_or_default().into_iter().find(|(s,_)| if label==EAR {s.starts_with(EAR)} else {*s==label}) {
-                opened = e.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
-                    .and_then(|pattern| pattern.Invoke()).is_ok();
+                opened = if context {
+                    e.cast::<IUIAutomationElement3>().and_then(|icon| icon.ShowContextMenu()).is_ok()
+                } else {
+                    e.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
+                        .and_then(|pattern| pattern.Invoke()).is_ok()
+                };
             }
             CoUninitialize();
         }
-        if !opened && label == EAR {
+        if !opened && (context || label == EAR) {
             use windows::Win32::Foundation::{HWND,WPARAM,LPARAM};
-            let _ = PostMessageW(Some(HWND(target as _)), crate::AUDIO_FALLBACK, WPARAM(screen), LPARAM(0));
+            let message = if context { crate::MENU_FAILED } else { crate::AUDIO_FALLBACK };
+            let _ = PostMessageW(Some(HWND(target as _)), message, WPARAM(screen), LPARAM(0));
         }
     });
 }
@@ -153,5 +167,6 @@ fn tray_order() {
     strip.items.remove(0);
     assert_eq!(strip.at(22.0),Some("Steam"));
     assert_eq!(strip.at(50.0),None);
+    assert!(score("TeamSpeak 3 Client\nConnected",r"C:\Apps\ts3client_win64.exe","")>0);
     assert!(score("Steam","steam.exe","Steam - eşitleme")>0);
 }
