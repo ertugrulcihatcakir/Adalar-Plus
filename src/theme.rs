@@ -14,7 +14,8 @@ pub const PIXEL: u8 = 6;
 pub const COPPER: u8 = 7;
 pub const HOLIDAY: u8 = 8;
 pub const ARCADE: u8 = 9;
-pub const THEMES: [&str; 10] = ["Koyu", "Açık", "Cam", "Duvar", "Aurora", "Keten", "Piksel", "Bakır", "Yılbaşı", "Pixel 8-bit"];
+pub const LIQUID: u8 = 10;
+pub const THEMES: [&str; 11] = ["Koyu", "Açık", "Cam", "Duvar", "Aurora", "Keten", "Piksel", "Bakır", "Yılbaşı", "Pixel 8-bit", "Liquid Glass"];
 pub const SHAPES: [&str; 3] = ["Yumuşak", "Kapsül", "Köşeli"];
 
 /// Vurgu renkleri; ilki duvar kâğıdından gelir.
@@ -123,6 +124,7 @@ pub fn choose(look: &mut Look, n: u8) {
         PIXEL => {look.shape = 2; look.accent = 3;}
         COPPER => {look.shape = 0; look.accent = 5;}
         HOLIDAY => {look.shape = 0; look.accent = 5; look.opacity = 0.97;}
+        LIQUID => {look.shape = 1; look.accent = 2; look.opacity = 0.52;}
         ARCADE => {look.shape = 2; look.accent = 2; look.opacity = 1.0;}
         _ => {}
     }
@@ -177,9 +179,18 @@ pub fn apply(look: &Look) {
         p.text = rgb(0xf0fbff); p.faint = rgb(0xbad5ff); p.good = rgb(0x43f5ed);
         p.edge = rgb(0x40cdec); p.warn = rgb(0xffdf5d); p.bad = rgb(0xff618c);
     }
+    if look.theme == LIQUID {
+        p.surface = rgb(0x102135);
+        p.panel = rgb(0x112033);
+        p.raised = rgb(0x426183);
+        p.edge = rgb(0xe0f4ff).alpha(0.35);
+        p.text = rgb(0xffffff);
+        p.faint = rgb(0xdbeafa);
+        p.good = rgb(0x80f8d8);
+    }
     p.style = look.theme;
     p.surface.3 = look.opacity;
-    p.panel.3 = look.opacity.max(0.975); // yazı okunaklı kalsın
+    p.panel.3 = if look.theme == LIQUID { look.opacity.max(0.82) } else { look.opacity.max(0.975) }; // yazı okunaklı kalsın
     p.shape = look.shape;
     NOW.set(p);
 }
@@ -194,6 +205,10 @@ fn wall() -> Color {
 }
 
 fn read_wallpaper() -> Option<Color> {
+    main_color(&wall_pixels()?)
+}
+
+pub fn wall_pixels() -> Option<Vec<u8>> {
     let mut path = [0u16; 512];
     unsafe {
         let none = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
@@ -204,7 +219,7 @@ fn read_wallpaper() -> Option<Color> {
         let base = std::env::var("APPDATA").ok()?;
         image::from_file(&format!("{base}\\Microsoft\\Windows\\Themes\\TranscodedWallpaper"), 96)
     })?;
-    main_color(&pixels)
+    Some(pixels)
 }
 
 /// Resimdeki en baskın canlı renk; renksiz resimde yok.

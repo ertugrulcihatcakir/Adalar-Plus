@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.4.0 · Liquid Glass ve sekiz masaüstü arkadaşı
+
+- Liquid Glass teması, yansımalar ve duvar kâğıdından üretilen bulanık bir katman ekler. Açık uygulamalar canlı olarak bulanıklaştırılmaz.
+- Tavşan, tilki, panda, penguen, civciv ve kurbağa eklendi. İlk açılışta köpek ve kar seçilidir.
+- Kar ve hayvanlar, masaüstünün görünür bölümlerinde çalışır. Tam ekran çizim tamponu kaldırıldı. Pencereler ana ekranı tamamen kapladığında efektlerin çizimi durur.
+- Kar seçiminin yeniden başlatmada okunması düzeltildi.
+- Windows uygulama simgesi sekiz boyutta EXE içine eklendi.
+
 ## 0.3.0 · Masaüstü arkadaşları
 
 - Kedi ve köpek animasyonları ile ayrı açılıp kapatılabilen kar yağışı eklendi.

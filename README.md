@@ -1,3 +1,5 @@
+<img src="gorseller/adalar-plus.png" width="96" alt="Adalar Plus">
+
 # Adalar Plus
 
 **Windows 11 için Türkçe, yüzen görev çubuğu** · Rust · Windows x64 · [MIT](LICENSE)
@@ -16,9 +18,11 @@ Adalar Plus çalışırken Windows görev çubuğunu gizler. Soldan çevre birim
 
 ## Masaüstü arkadaşları ve kar
 
-**Başlat simgesine sağ tık → Boyut, renk ve stil** yolunu izleyin. **Kedi** veya **Köpek** seçin. **Petsiz** hayvanı gizler. **Masaüstünde kar** seçeneği bağımsızdır. İlk açılışta kedi ve kar etkindir. Seçimler mevcut görünüm ayarlarıyla birlikte kaydedilir.
+**Başlat simgesine sağ tık → Boyut, renk ve stil** yolunu izleyin. Kedi, köpek, tavşan, tilki, panda, penguen, civciv veya kurbağa seçin. **Petsiz** hayvanı gizler. **Masaüstünde kar** seçeneği bağımsızdır. İlk açılışta köpek ve kar etkindir. Seçimler mevcut görünüm ayarlarıyla birlikte kaydedilir.
 
-Hayvan adaların üstünde yürür, kenarda döner ve göz kırpar. Kar taneleri farklı hızlarda süzülür. Efekt katmanı fare tıklamalarını geçirir. Ana monitörde görmek için masaüstüne tıklayın. Başka bir uygulamaya geçtiğinizde animasyon durur ve katman kaldırılır.
+![Üst sırada kedi, köpek, tavşan ve tilki. Alt sırada panda, penguen, civciv ve kurbağa.](gorseller/petler.png)
+
+Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve göz kırpar. Kar taneleri farklı hızlarda süzülür. Efekt katmanı fare tıklamalarını geçirir. Ana monitörde uygulama pencerelerinin arkasında çalışır. Pencereler ekranı tamamen kapladığında çizim durur ve efektler için ayrılan yüzeyler serbest bırakılır. Masaüstü yeniden görünür olduğunda hareket geçen süreye göre devam eder.
 
 ## Plus sürümünde neler değişti?
 
@@ -30,7 +34,7 @@ Hayvan adaların üstünde yürür, kenarda döner ve göz kırpar. Kar taneleri
 | EA ve Steam | Görünür tepsi simgesine çift tıklamak EA uygulamasının veya Steam’in ana penceresini çağırır. |
 | Pencere düzeni | Panelleri sabitleyebilir, onlara ayrı alan ayırabilir veya büyütülmüş pencerelerin üzerinde tutabilirsiniz. |
 | Dock | Üzerine gelinen simgenin vurgu alanı dock içinde kalır. Önizleme konumu simgenin büyümesini ve ekran ölçeğini izler. |
-| Görünüm | Dört özgün temaya altı tasarım eklendi. Saat, pil göstergeleri, çerçeveler ve bazı Başlat simgeleri temaya göre değişir. |
+| Görünüm | Dört özgün temaya yedi tasarım eklendi. Saat, pil göstergeleri, çerçeveler ve bazı Başlat simgeleri temaya göre değişir. |
 
 ## Kurulum
 
@@ -59,7 +63,11 @@ Başlat simgesine sağ tıklayın ve **Boyut, renk ve stil** menüsünü açın.
 | --- | --- |
 | 1 | **Koyu**, **Açık**, yarı saydam **Cam**, duvar kâğıdından renk alan **Duvar** |
 | 2 | **Aurora** · turkuaz halkalar, **Keten** · krem zemin, **Piksel** · bölümlü çubuklar, **Bakır** · kadranlar |
-| 3 | **Yılbaşı** · ışık dizisi ve çam ağacı, **Pixel 8-bit** · piksel saat, özel cihaz simgeleri ve retro Başlat düğmesi |
+| 3 | **Yılbaşı** · ışık dizisi ve çam ağacı, **Pixel 8-bit** · piksel saat, özel cihaz simgeleri ve retro Başlat düğmesi, **Liquid Glass** · cam kapsüller ve parlak kenarlar |
+
+**Liquid Glass** duvar kâğıdının 96 × 96 piksellik bulanık bir kopyasını saydam zeminle birleştirir. Pencere içeriğini kaydetmez veya canlı bulanıklaştırmaz. Başlangıç doluluğu %52, menülerin minimum doluluğu %82 olarak ayarlanmıştır.
+
+![Liquid Glass önizlemesi](gorseller/liquid-glass.png)
 
 ## Birlikte çalışan uygulamalar
 

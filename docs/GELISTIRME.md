@@ -4,7 +4,7 @@
 
 ## Kaynak koddan çalıştırma
 
-Windows x64, Git ve [Rust stable](https://rustup.rs/) gerekir. Windows’un varsayılan MSVC araç zincirini kullanıyorsanız [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) içinde C++ ile masaüstü geliştirme iş yükünü, x64 araçlarını ve Windows SDK’yı seçin. Kurulumdan sonra yeni bir PowerShell açın.
+Windows x64, Git ve [Rust stable](https://rustup.rs/) gerekir. Windows’un varsayılan MSVC araç zincirini kullanıyorsanız [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) içinde C++ ile masaüstü geliştirme iş yükünü, x64 araçlarını ve Windows SDK’yı seçin. Kurulumdan sonra Visual Studio Developer PowerShell açın. Simgeyi derlemek için Windows SDK içindeki `rc.exe` PATH üzerinde olmalıdır. GNU hedefinde varsayılan araç `x86_64-w64-mingw32-windres` olup farklı bir yolu `WINDRES` ile belirtebilirsiniz.
 
 ```powershell
 git clone https://github.com/ertugrulcihatcakir/Adalar-Plus.git

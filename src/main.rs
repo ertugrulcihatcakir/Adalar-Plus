@@ -36,6 +36,7 @@ mod shell;
 mod start;
 mod theme;
 mod winter;
+mod liquid;
 mod toasts;
 mod trash;
 mod tray;
@@ -348,6 +349,8 @@ impl Overlay {
             let (w, h) = view.size();
             self.panel.fit(px(w + EDGE * 2.0), px(h + EDGE * 2.0));
             if let Some(s) = &self.panel.surface {
+                let x = (self.center - s.w/2).clamp(m.area.left,(m.area.right-s.w).max(m.area.left));
+                g.glass.locate(x, (self.bottom+px(EDGE)-s.h).max(m.area.top), &m.area);
                 g.draw(s, |g| {
                     g.shift(EDGE, EDGE);
                     view.paint(g);
@@ -586,6 +589,7 @@ fn main() -> Result<()> {
         RegisterClassW(&class);
 
         let mut app = App::new()?;
+        app.g.glass.configure(app.look.theme);
         let main = app.window();
         SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(focus_changed), 0, 0, WINEVENT_OUTOFCONTEXT);
         SHELL_HOOK.store(RegisterWindowMessageW(w!("SHELLHOOK")), Relaxed);
@@ -1037,7 +1041,8 @@ impl App {
             Event::Poll => self.poll(),
             Event::Wallpaper => {
                 theme::forget_wallpaper();
-                if self.look.theme == WALLPAPER || self.look.accent == 0 {
+                self.g.glass = Default::default();
+                if matches!(self.look.theme, WALLPAPER | LIQUID) || self.look.accent == 0 {
                     self.look_changed();
                 }
             }
@@ -1560,7 +1565,9 @@ impl App {
                 Row::Split(pick(&THEMES[8..], self.look.theme.wrapping_sub(8), |i| Act::Theme(i+8))),
                 Row::Split(pick(&SHAPES, self.look.shape, Act::Shape)),
                 Row::Colors(self.look.accent),
-                Row::Split(pick(&["Petsiz", "Kedi", "Köpek"], self.look.pet, Act::Pet)),
+                Row::Split(pick(&winter::PETS[..3], self.look.pet, Act::Pet)),
+                Row::Split(pick(&winter::PETS[3..6], self.look.pet.wrapping_sub(3), |i| Act::Pet(i+3))),
+                Row::Split(pick(&winter::PETS[6..], self.look.pet.wrapping_sub(6), |i| Act::Pet(i+6))),
                 toggle("\u{E9CA}", "Masaüstünde kar", self.look.snow, Act::Snow),
                 Row::Tune(0, "Boyut", format!("%{:.0}", self.look.size * 100.0)),
                 Row::Tune(1, "Kalınlık", format!("{:.0}", self.look.height)),
@@ -2047,6 +2054,7 @@ impl App {
 
     fn look_changed(&mut self) {
         theme::apply(&self.look);
+        self.g.glass.configure(self.look.theme);
         for s in &mut self.screens {
             s.dock.set_look(&self.look);
             s.panels.iter_mut().for_each(|p| p.dirty = true);
@@ -2353,8 +2361,6 @@ impl App {
                 s.panels[SHELF].dirty = true;
             }
         }
-        let desktop = matches!(shell::class_of(front).as_str(), "Progman" | "WorkerW" | "Ada");
-        self.winter.update(self.window(), desktop, &self.look);
         self.ticks = self.ticks.wrapping_add(1);
         if self.ticks % 5 != 1 {
             return self.arrange();
@@ -2381,6 +2387,7 @@ impl App {
             let first = open.iter().map(|w| w.hwnd).find(|h| !unsafe { IsIconic(*h).as_bool() } && here(*h));
             s.full = [Some(front).filter(|h| here(*h)), first].into_iter().flatten().any(|h| shell::covers(h, &s.m.area));
         }
+        self.winter.update(self.window(), &open, &self.look);
         self.windows = open.iter().map(|w| w.hwnd).collect();
         let asking = self.screens.iter().any(|s| s.dock.asking());
         if asking && !self.asked {
@@ -2680,6 +2687,7 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
         _ => a.right - w,
     };
     let at = POINT { x, y: a.bottom - h };
+    g.glass.locate(at.x, at.y, a);
     let drop = (1.0 - show) * (height + MARGIN + 6.0);
     let base = h as f32 / g.scale - MARGIN + drop;
     let glow = p.hover.x.clamp(0.0, 1.0);

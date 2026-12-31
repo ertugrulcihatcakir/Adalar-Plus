@@ -122,6 +122,7 @@ pub struct Gfx {
     pub tiny: IDWriteTextFormat,
     at: Cell<(f32, f32)>,
     pub scale: f32,
+    pub glass: crate::liquid::Glass,
 }
 
 impl Gfx {
@@ -203,6 +204,7 @@ impl Gfx {
                 write,
                 brush,
                 round,
+                glass: Default::default(),
                 scale,
             })
         }
@@ -331,13 +333,18 @@ impl Gfx {
         }
     }
 
+    pub fn offset(&self) -> (f32,f32) { self.at.get() }
+
     fn body(&self, r: D2D_RECT_F, radius: f32, color: Color) {
         for i in 1..=4 {
             let g = i as f32 - 0.5;
             let out = D2D_RECT_F { left: r.left - g, top: r.top - g, right: r.right + g, bottom: r.bottom + g };
             self.outline(out, radius + g, 1.0, Color(0.0, 0.0, 0.0, 0.20 - 0.045 * i as f32));
         }
+        let liquid = pal().style == crate::theme::LIQUID;
+        if liquid { self.glass.backdrop(self,r,radius); }
         self.fill(r, radius, color);
+        if liquid { self.glass.light(self,r,radius); }
         let line = D2D_RECT_F { left: r.left + 0.5, top: r.top + 0.5, right: r.right - 0.5, bottom: r.bottom - 0.5 };
         self.outline(line, radius - 0.5, 1.0, pal().edge);
     }
@@ -438,17 +445,22 @@ impl Gfx {
 
     /// Köşeleri yuvarlatılmış resim.
     pub fn image_round(&self, b: &ID2D1Bitmap, r: D2D_RECT_F, radius: f32) {
+        self.texture(b,r,r,radius,1.);
+    }
+
+    pub fn texture(&self,b:&ID2D1Bitmap,area:D2D_RECT_F,r:D2D_RECT_F,radius:f32,opacity:f32){
         unsafe {
             let size = b.GetSize();
             let Ok(brush) = self.rt.CreateBitmapBrush(b, None, None) else { return };
+            brush.SetOpacity(opacity);
             brush.SetInterpolationMode(D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             brush.SetTransform(&Matrix3x2 {
-                M11: (r.right - r.left) / size.width,
+                M11: (area.right - area.left) / size.width,
                 M12: 0.0,
                 M21: 0.0,
-                M22: (r.bottom - r.top) / size.height,
-                M31: r.left,
-                M32: r.top,
+                M22: (area.bottom - area.top) / size.height,
+                M31: area.left,
+                M32: area.top,
             });
             self.rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r, radiusX: radius, radiusY: radius }, &brush);
         }

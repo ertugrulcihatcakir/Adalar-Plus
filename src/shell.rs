@@ -248,7 +248,7 @@ impl Look {
         grow: 0.8,
         opacity: 0.93,
         theme: 0,
-        shape: 0, pet: 1, snow: true,
+        shape: 0, pet: 2, snow: true,
         accent: 1,
         smart: false,
         toasts: true,
@@ -268,7 +268,7 @@ impl Look {
 
     pub fn load() -> Look {
         let text = read_setting(SETTINGS, w!("Gorunum")).unwrap_or_default();
-        let all: Vec<f32> = text.split(' ').filter_map(|v| v.parse().ok()).collect();
+        let all: Vec<f32> = text.split_whitespace().filter_map(|v| match v { "true" => Some(1.0), "false" => Some(0.0), _ => v.parse().ok() }).collect();
         let mut look = Self::DEFAULT;
         if let [size, height, grow, ref rest @ ..] = all[..] {
             look = Look { size, height, grow, ..look };
@@ -276,7 +276,7 @@ impl Look {
                 let pick = |v: f32, count: usize| (v as usize).min(count - 1) as u8;
                 look.opacity = opacity;
                 if let [pet, snow, ..] = extras[..] {
-                    look.pet = pick(pet, 3);
+                    look.pet = pick(pet, crate::winter::PETS.len());
                     look.snow = snow > 0.0;
                 }
                 look.theme = pick(theme, THEMES.len());
@@ -292,7 +292,7 @@ impl Look {
     pub fn save(&self) {
         write_setting(SETTINGS, w!("Gorunum"), &format!(
             "{:.3} {:.2} {:.3} {:.3} {} {} {} {} {} {} {}",
-            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8, self.pet, self.snow
+            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8, self.pet, self.snow as u8
         ));
     }
 }
