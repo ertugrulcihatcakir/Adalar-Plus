@@ -1,2 +1,2 @@
 @echo off
-"%~dp0adalar.exe" --geri
+"%~dp0cepni.exe" --geri

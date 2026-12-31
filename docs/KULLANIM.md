@@ -2,9 +2,9 @@
 
 [Başlangıç](../README.md) · [Entegrasyonlar](ENTEGRASYONLAR.md) · [Geliştirme](GELISTIRME.md)
 
-## Adalar Ayarları
+## Çepni Ayarları
 
-Başlat menüsündeki dişliye tıklayın veya Başlat simgesine sağ tıklayıp **Adalar Ayarları** seçeneğini açın. Değişiklikler anında uygulanır. Paneli kapatmak için dışarı tıklayın.
+Başlat menüsündeki dişliye tıklayın veya Başlat simgesine sağ tıklayıp **Çepni Ayarları** seçeneğini açın. Değişiklikler anında uygulanır. Paneli kapatmak için dışarı tıklayın.
 
 - **Genel** bölümünden başlangıcı, bildirimleri, sabit kalmayı ve pencerelerin üzerine yerleşmeyi yönetin. Windows ayarlarına da buradan ulaşabilirsiniz.
 - **Görünüm** bölümünde tema, şekil, vurgu rengi ve dört boyut ve saydamlık ayarı bulunur. Buradaki sıfırlama masaüstü dostunu ve kar seçimini korur.
@@ -15,7 +15,7 @@ Başlat menüsündeki dişliye tıklayın veya Başlat simgesine sağ tıklayıp
 
 ## Ek özellikler
 
-**Adalar Ayarları → Ek özellikler** bölümünde beş anahtarı ayrı ayrı kullanabilirsiniz. İlk kurulumda hepsi açıktır.
+**Çepni Ayarları → Ek özellikler** bölümünde beş anahtarı ayrı ayrı kullanabilirsiniz. İlk kurulumda hepsi açıktır.
 
 - **Ağ hızı** sol adada etkin fiziksel ağ kartlarının son ölçüm aralığındaki toplam indirme ve yükleme hızını gösterir. Yerel ağ trafiği dahildir. İlk iki ölçüm tamamlanana kadar çizgi görürsünüz. Hız değerine tıklamak bu sekmeyi açar.
 - **Mikrofon düğmesi** Windows varsayılan kayıt aygıtını tek tıkla sessize alır veya açar. Düğmeyi gizlemek mikrofonun durumunu değiştirmez. Başka bir giriş aygıtı kullanan uygulamalar etkilenmez.
@@ -81,13 +81,13 @@ Seçimler Windows kullanıcı profilindeki Software\Adalar altında SensorPanel,
 | `%LOCALAPPDATA%\Adalar` | Disk başına dosya adı dizinleri, varsa `hata.txt` ve isteğe bağlı `BatteryHub.txt` |
 | `HKCU\Software\Adalar` | Görünüm, sabitler, gruplar, raf yolları, kullanım bilgileri, pencere modu ve kur önbelleği |
 | Windows oturum açma ayarı | Otomatik başlangıç seçilirse kullanıcı hesabının başlangıç kaydı güncellenir. Uygulamayı taşımadan önce kapatın. |
-| `%LOCALAPPDATA%\WirelessBattery\status.json` | BatteryHub’ın yönettiği durum dosyası okunur. Bu dizin Adalar Plus’a ait değildir. |
+| `%LOCALAPPDATA%\WirelessBattery\status.json` | BatteryHub’ın yönettiği durum dosyası okunur. Bu dizin Çepni’ye ait değildir. |
 | Klavye ve pano | Küresel kısayol kancası ve metin panosu dinleyicisi kullanılır. Uygulama kendi pano geçmişini bellekte tutar. Hariç tutma işaretleri ve bazı şifre yöneticileri denetlenir. Her hassas metnin filtreleneceği varsayılmamalıdır. |
 | Windows kabuğu | Görev çubuğu görünürlüğü, çalışma alanı, uygulama pencereleri, ses oturumları ve bildirim alanıyla etkileşim kurulur. Eski tepsi kodu Explorer araç çubuğu kayıtlarını işlem belleğinden okuyabilir. |
 | Ağ | Kur modülü [TCMB XML dosyasını](https://www.tcmb.gov.tr/kurlar/today.xml) HTTPS üzerinden ister. Telefon paylaşımı açıkken özel IPv4 adresinde geçici HTTP dinleyicisi çalışır. Aktarım şifrelenmez. |
 | Haricî araçlar | Office dönüşümleri PowerShell ve kurulu Office’i, bazı medya işlemleri PATH üzerinde bulunan FFmpeg’i kullanır. Ayrı programların kendi ağ ve gizlilik davranışları vardır. |
 
-Görev Yöneticisi’nin **Ayrıntılar** sekmesinde `adalar.exe` adını arayın. Ana programın yanında `--bekci` görev çubuğunu geri getirmek için bekler. Tarama, telefon, dönüştürme, PDF, medya veya 3B işlemleri sırasında ek süreçler görülebilir. Bellek kullanımı ekran sayısı, simgeler ve önizlemelerle değişir.
+Görev Yöneticisi’nin **Ayrıntılar** sekmesinde `cepni.exe` adını arayın. Ana programın yanında `--bekci` görev çubuğunu geri getirmek için bekler. Tarama, telefon, dönüştürme, PDF, medya veya 3B işlemleri sırasında ek süreçler görülebilir. Bellek kullanımı ekran sayısı, simgeler ve önizlemelerle değişir.
 
 ## Sorun giderme
 
@@ -104,8 +104,8 @@ Görev Yöneticisi’nin **Ayrıntılar** sekmesinde `adalar.exe` adını arayı
 
 ## Kurtarma ve kaldırma
 
-1. Otomatik başlangıç açıksa **PC açılınca adalar gelsin** seçimini kaldırın.
-2. Başlat simgesine sağ tıklayın ve **Adaları kapat** seçeneğini kullanın. Yalnızca ana süreç kapanmışsa bekçi normalde Windows çubuğunu geri yükler.
-3. Çubuk dönmezse `adalar.exe` ile aynı dizindeki kurtarma dosyasını çalıştırın veya o klasörde `.\adalar.exe --geri` komutunu verin. Çalışan ana süreç çubuğu tekrar gizleyebileceği için önce çıkış yapın.
+1. Otomatik başlangıç açıksa **Windows açıldığında başlat** seçimini kaldırın.
+2. Başlat simgesine sağ tıklayın ve **Çepni’yi kapat** seçeneğini kullanın. Yalnızca ana süreç kapanmışsa bekçi normalde Windows çubuğunu geri yükler.
+3. Çubuk dönmezse `cepni.exe` ile aynı dizindeki kurtarma dosyasını çalıştırın veya o klasörde `.\cepni.exe --geri` komutunu verin. Çalışan ana süreç çubuğu tekrar gizleyebileceği için önce çıkış yapın.
 4. Gerekirse `Ctrl + Shift + Esc` ile Görev Yöneticisi’ni açın ve **Windows Gezgini → Yeniden başlat** seçeneğini kullanın.
 5. Taşınabilir program klasörünü kaldırabilirsiniz. Ayarları da temizlemek isterseniz önce yukarıdaki Adalar klasörünü ve kayıt anahtarını yedekleyin. Özgün ADALAR aynı alanları kullandığı için iki sürümün ayarları da etkilenir. BatteryHub ve EarTrumpet ayrıca yönetilir.

@@ -541,7 +541,7 @@ fn main() -> Result<()> {
             Some("--lisans") => {
                 let text = concat!(include_str!("../LICENSE"), "\n", include_str!("../THIRD-PARTY.txt"));
                 if let Some(path) = std::env::var_os("TEMP") {
-                    let file = std::path::PathBuf::from(path).join("Adalar-Plus-Lisanslar.txt");
+                    let file = std::path::PathBuf::from(path).join("Cepni-Lisanslar.txt");
                     if std::fs::write(&file, text).is_ok() {
                         let _ = std::process::Command::new("notepad.exe").arg(file).spawn();
                     }
@@ -1618,7 +1618,7 @@ impl App {
                 rows.push(Row::Volume);
                 rows.push(item("\u{E9E9}", "Uygulama sesleri", Act::Mixer));
                 rows.push(item("\u{E790}", "Boyut, renk ve stil", Act::Look));
-                rows.push(item("\u{E713}", "Adalar Ayarları", Act::Settings(0)));
+                rows.push(item("\u{E713}", "Çepni Ayarları", Act::Settings(0)));
                 rows
             }
             Kind::Look => vec![
@@ -1638,7 +1638,7 @@ impl App {
                 item("\u{E777}", "Varsayılana dön", Act::LookReset),
             ],
             Kind::System => vec![
-                item("\u{E713}", "Adalar Ayarları", Act::Settings(0)),
+                item("\u{E713}", "Çepni Ayarları", Act::Settings(0)),
                 toggle("\u{E7FC}", "Otomatik oyun modu", self.game.enabled, Act::GameMode),
                 Row::Item { glyph: "\u{EF3C}", text: "Renk seç".into(), note: "Win+Shift+C".into(), on: false, act: Act::PickColor },
                 item("\u{E896}", "İndirilenler", Act::Files),
@@ -1650,8 +1650,8 @@ impl App {
                 toggle("\u{E73F}", "Adaları sabit tut", !self.look.smart, Act::SmartHide),
                 toggle("\u{E740}", "Pencerelerin üzerinde göster", self.overlay_windows, Act::OverlayWindows),
                 toggle("\u{EA8F}", "Bildirimler bizden", self.look.toasts, Act::OwnToasts),
-                toggle("\u{E7B5}", "PC açılınca adalar gelsin", shell::autostart(), Act::Autostart),
-                item("\u{E711}", "Adaları kapat", Act::Quit),
+                toggle("\u{E7B5}", "Windows açıldığında başlat", shell::autostart(), Act::Autostart),
+                item("\u{E711}", "Çepni’yi kapat", Act::Quit),
             ],
             Kind::Power => vec![
                 item("\u{E72E}", "Kilitle", Act::Lock),
@@ -2321,7 +2321,7 @@ impl App {
             } else if level <= LOW && !std::mem::replace(&mut self.warned[i], true) {
                 let name = if i == 1 { "Klavyenin" } else if sensors::HUB.load(Relaxed) { "Farenin" } else { "Kulaklığın" };
                 self.notify(Note {
-                    app: "Adalar".into(),
+                    app: "Çepni".into(),
                     title: format!("{name} pili azaldı: %{level}"),
                     body: "Şarja takmayı unutma.".into(),
                     ..Default::default()

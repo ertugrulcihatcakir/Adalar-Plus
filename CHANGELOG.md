@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 0.6.0 · Çepni
+
+- Adalar Plus artık Çepni adıyla yayımlanıyor. Windows dosyası ve Görev Yöneticisi işlem adı `cepni.exe` oldu.
+- Ayarlar, bildirimler, kurtarma komutu ve Türkçe belgeler yeni adla güncellendi.
+- Önceki sürümün ayarları, BatteryHub yapılandırması ve tek örnek denetimi korunuyor.
+
 ## 0.5.0 · Adalar Ayarları, donanım ve oyun modu
 
 - Başlat menüsündeki dişli, yedi sekmeli Adalar Ayarları panelini açar.

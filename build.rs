@@ -25,5 +25,5 @@ fn main() {
         .status()
         .expect("Windows resource compiler required")
         .success());
-    println!("cargo:rustc-link-arg-bin=adalar={}", file.display());
+    println!("cargo:rustc-link-arg-bin=cepni={}", file.display());
 }

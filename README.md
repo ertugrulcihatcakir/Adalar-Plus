@@ -1,26 +1,32 @@
-<img src="gorseller/adalar-plus.png" width="96" alt="Adalar Plus">
+<img src="gorseller/adalar-plus.png" width="96" alt="Çepni">
 
-# Adalar Plus
+# Çepni
 
 **Windows 11 için Türkçe, yüzen görev çubuğu** · Rust · Windows x64 · [MIT](LICENSE)
 
-Adalar Plus çalışırken Windows görev çubuğunu gizler. Soldan çevre birimlerinin piline ve ekran kartı sıcaklığına bakabilir, ortadan uygulama değiştirebilir, sağdan ses mikserini ve takvimi açabilirsiniz. Programdan çıktığınızda Windows görev çubuğu geri gelir.
+Çepni çalışırken Windows görev çubuğunu gizler. Soldan çevre birimlerinin piline ve ekran kartı sıcaklığına bakabilir, ortadan uygulama değiştirebilir, sağdan ses mikserini ve takvimi açabilirsiniz. Programdan çıktığınızda Windows görev çubuğu geri gelir.
 
 **[Windows sürümleri](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) · [Kurulum](#kurulum) · [Entegrasyonlar](docs/ENTEGRASYONLAR.md) · [Sorun giderme](docs/KULLANIM.md) · [Kaynak koddan derleme](docs/GELISTIRME.md)**
 
 > **Projenin kökeni**
 >
-> Bu depo, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) projesinin [7ebd707](https://github.com/mestretero/ADALAR/tree/7ebd7076319cec10ef15e4d0424a172ee9ee9c83) sürümünden çatallanmıştır. Yüzen adalar fikri, temel Rust kodu ve ilk dört tema mestretero’ya aittir. Adalar Plus, [ertugrulcihatcakir](https://github.com/ertugrulcihatcakir) tarafından sürdürülen bağımsız bir türevdir. Özgün Git geçmişi ve telif bildirimi korunmuştur.
+> Bu depo, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) projesinin [7ebd707](https://github.com/mestretero/ADALAR/tree/7ebd7076319cec10ef15e4d0424a172ee9ee9c83) sürümünden çatallanmıştır. Yüzen adalar fikri, temel Rust kodu ve ilk dört tema mestretero’ya aittir. Çepni, [ertugrulcihatcakir](https://github.com/ertugrulcihatcakir) tarafından sürdürülen bağımsız bir türevdir. Özgün Git geçmişi ve telif bildirimi korunmuştur.
 
 ![Altı yeni tema için pil göstergeleri, saat ve Başlat düğmesi](gorseller/temalar-plus.png)
 
 *Önizleme uygulamanın kendi çizim koduyla ve örnek değerlerle üretildi. Soldan sağa göstergeler, saat ve Başlat simgesi görülüyor. Tam masaüstü düzeninde Başlat düğmesi ortadaki dock’ta bulunur.*
 
-**[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/adalar.exe)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#adalar-ayarları)
+**[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/cepni.exe)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#çepni-ayarları)
 
-## v0.5.0 ile gelenler
+## Adalar Plus artık Çepni
 
-Başlat menüsündeki dişli **Adalar Ayarları**’nı açar. Genel, Görünüm, Masaüstü, Donanım, Oyun, Ses ve ekran, Ek özellikler sekmelerinden tercihlerinizi değiştirebilirsiniz. Windows ayarlarına **Genel** sekmesinden ulaşabilirsiniz.
+v0.6.0 ile uygulamanın adı **Çepni**, çalıştırılabilir dosyası **cepni.exe** oldu. Mevcut tema, sensör, oyun ve masaüstü ayarları korunur. GitHub adresi ve kullanıcı verilerinin konumu değişmedi.
+
+**Eski sürümden geçiş** · Adalar Plus’ı kapatın, yeni dosyayı kalıcı bir klasöre kaydedin ve kısayollarınızı güncelleyin. Windows ile otomatik başlatmayı kullanıyorsanız Çepni Ayarları → Genel bölümünden bu seçeneği kapatıp yeniden açın.
+
+## Ayarlar ve ek özellikler
+
+Başlat menüsündeki dişli **Çepni Ayarları**’nı açar. Genel, Görünüm, Masaüstü, Donanım, Oyun, Ses ve ekran, Ek özellikler sekmelerinden tercihlerinizi değiştirebilirsiniz. Windows ayarlarına **Genel** sekmesinden ulaşabilirsiniz.
 
 | Özellik | Nasıl kullanılır? |
 | --- | --- |
@@ -48,7 +54,7 @@ Sol adada pil simgelerinin yanındaki donanım göstergesinin üzerinde bekleyin
 
 Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve göz kırpar. Kar taneleri farklı hızlarda süzülür. Efekt katmanı fare tıklamalarını geçirir. Ana monitörde uygulama pencerelerinin arkasında çalışır. Pencereler ekranı tamamen kapladığında çizim durur ve efektler için ayrılan yüzeyler serbest bırakılır. Masaüstü yeniden görünür olduğunda hareket geçen süreye göre devam eder.
 
-## Plus sürümünde neler değişti?
+## Çepni hangi özellikleri sunuyor?
 
 | Alan | Nasıl çalışır? |
 | --- | --- |
@@ -62,12 +68,12 @@ Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve 
 
 ## Kurulum
 
-1. **[Windows 11 x64 için adalar.exe indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/adalar.exe)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
-2. İmzasız EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\adalar.exe --lisans` çalıştırın. Özgün ADALAR veya eski bir Plus sürümü açıksa önce **Adaları kapat** seçeneğini kullanın. İki sürüm aynı ayarları ve tek örnek denetimini paylaşır.
-3. `adalar.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
+1. **[Windows 11 x64 için cepni.exe indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/cepni.exe)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
+2. İmzasız EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\cepni.exe --lisans` çalıştırın. Özgün ADALAR veya Adalar Plus açıksa önce **Adaları kapat** seçeneğini kullanın. İki sürüm aynı ayarları ve tek örnek denetimini paylaşır.
+3. `cepni.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
 4. Başlat menüsündeki dişliye tıklayın. **Görünüm** bölümünden tema seçin. Otomatik başlangıç için **Genel → Windows açıldığında başlat** seçeneğini etkinleştirin.
 
-**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Adaları kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\adalar.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
+**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Çepni’yi kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\cepni.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
 
 ## Masaüstünü ayarlama
 
@@ -95,7 +101,7 @@ Başlat simgesine sağ tıklayın ve **Boyut, renk ve stil** menüsünü açın.
 
 ## Birlikte çalışan uygulamalar
 
-Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslarına tabidir. Adalar Plus bunların çalıştırılabilir dosyalarını içermez.
+Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslarına tabidir. Çepni bunların çalıştırılabilir dosyalarını içermez.
 
 | Yazılım | Kullanım |
 | --- | --- |
@@ -128,7 +134,7 @@ Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslar�
 
 ## Gizlilik ve sınırlar
 
-Adalar Plus kısayolları, pano değişikliklerini, açık pencereleri ve bildirim alanını izler. Arama için yerel dosya adlarını dizine ekler. Telefon aktarımı açıkken özel ağda geçici bir HTTP sunucusu çalışır. Bağlantı şifrelenmez. Ortak ağlarda bu özelliği kullanmayın. [Veri konumları ve çalışma biçimi](docs/KULLANIM.md#veriler-ve-izinler).
+Çepni kısayolları, pano değişikliklerini, açık pencereleri ve bildirim alanını izler. Arama için yerel dosya adlarını dizine ekler. Telefon aktarımı açıkken özel ağda geçici bir HTTP sunucusu çalışır. Bağlantı şifrelenmez. Ortak ağlarda bu özelliği kullanmayın. [Veri konumları ve çalışma biçimi](docs/KULLANIM.md#veriler-ve-izinler).
 
 Windows 11 x64 üzerinde denendi. Windows sürümü, sistem dili, DPI, donanım ve sürücüler sonucu etkileyebilir. Özellikle görünür tepsi simgeleri Explorer’ın sunduğu düğmelere bağlıdır. Tüm uygulamalarda sağ tık menüsü veya çift tıklama desteği yoktur.
 

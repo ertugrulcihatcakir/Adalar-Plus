@@ -1,6 +1,6 @@
 # Geliştirme ve doğrulama
 
-[Adalar Plus](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
+[Çepni](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
 
 ## Kaynak koddan çalıştırma
 
@@ -13,10 +13,10 @@ rustc -Vv
 cargo --version
 cargo build --release --locked
 cargo test --release --locked
-.\target\release\adalar.exe
+.\target\release\cepni.exe
 ```
 
-İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **Adaları kapat** seçeneğini kullanın. Kurtarma için `.\target\release\adalar.exe --geri` komutu mevcuttur.
+İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **Çepni’yi kapat** seçeneğini kullanın. Kurtarma için `.\target\release\cepni.exe --geri` komutu mevcuttur.
 
 ### Sürümün oluşturulduğu ortam
 

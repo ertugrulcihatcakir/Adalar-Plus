@@ -13,7 +13,7 @@ pub const TABS: [(&str, &str); 7] = [
 pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
     let p = pal();
     g.fill(rect(150., 16., 1., h - 32.), 0., p.text.alpha(0.12));
-    g.text("Adalar Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
+    g.text("Çepni Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
     for (i, (icon, name)) in TABS.iter().enumerate() {
         let y = 56. + i as f32 * 40.;
         let active = i == page % TABS.len();
@@ -37,7 +37,7 @@ pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
         g.text(name, &g.body, rect(49., y, 96., 40.), p.text);
     }
     g.text(
-        concat!("Adalar Plus  ·  ", env!("CARGO_PKG_VERSION")),
+        concat!("Çepni  ·  ", env!("CARGO_PKG_VERSION")),
         &g.middle,
         rect(6., h - 45., 140., 32.),
         p.faint,
@@ -78,7 +78,7 @@ impl App {
                     Act::Autostart,
                 ),
                 Switch(
-                    "Bildirimleri Adalar ile göster",
+                    "Bildirimleri Çepni ile göster",
                     self.look.toasts,
                     Act::OwnToasts,
                 ),

@@ -3,8 +3,8 @@
 version = 4
 
 [[package]]
-name = "adalar"
-version = "0.5.0"
+name = "cepni"
+version = "0.6.0"
 dependencies = [
  "serde_json",
  "windows",
