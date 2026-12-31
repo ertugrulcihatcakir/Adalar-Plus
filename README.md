@@ -14,6 +14,12 @@ Adalar Plus çalışırken Windows görev çubuğunu gizler. Soldan çevre birim
 
 *Önizleme uygulamanın kendi çizim koduyla ve örnek değerlerle üretildi. Soldan sağa göstergeler, saat ve Başlat simgesi görülüyor. Tam masaüstü düzeninde Başlat düğmesi ortadaki dock’ta bulunur.*
 
+## Masaüstü arkadaşları ve kar
+
+**Başlat simgesine sağ tık → Boyut, renk ve stil** yolunu izleyin. **Kedi** veya **Köpek** seçin. **Petsiz** hayvanı gizler. **Masaüstünde kar** seçeneği bağımsızdır. İlk açılışta kedi ve kar etkindir. Seçimler mevcut görünüm ayarlarıyla birlikte kaydedilir.
+
+Hayvan adaların üstünde yürür, kenarda döner ve göz kırpar. Kar taneleri farklı hızlarda süzülür. Efekt katmanı fare tıklamalarını geçirir. Ana monitörde görmek için masaüstüne tıklayın. Başka bir uygulamaya geçtiğinizde animasyon durur ve katman kaldırılır.
+
 ## Plus sürümünde neler değişti?
 
 | Alan | Nasıl çalışır? |
@@ -28,12 +34,12 @@ Adalar Plus çalışırken Windows görev çubuğunu gizler. Soldan çevre birim
 
 ## Kurulum
 
-1. [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
-2. ZIP’i kalıcı bir klasöre çıkarın. Özgün ADALAR veya eski bir Plus sürümü açıksa önce **Adaları kapat** seçeneğini kullanın. İki sürüm aynı ayarları ve tek örnek denetimini paylaşır.
+1. **[Windows 11 x64 için adalar.exe indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/adalar.exe)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
+2. İmzasız EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\adalar.exe --lisans` çalıştırın. Özgün ADALAR veya eski bir Plus sürümü açıksa önce **Adaları kapat** seçeneğini kullanın. İki sürüm aynı ayarları ve tek örnek denetimini paylaşır.
 3. `adalar.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
 4. Ortadaki Başlat simgesine sağ tıklayın. **Boyut, renk ve stil** bölümünden görünüm seçin. Otomatik başlangıcı isterseniz **PC açılınca adalar gelsin** seçeneğini etkinleştirin.
 
-**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Adaları kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse paket içindeki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\adalar.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
+**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Adaları kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\adalar.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
 
 ## Masaüstünü ayarlama
 

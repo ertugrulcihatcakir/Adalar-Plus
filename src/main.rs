@@ -35,6 +35,7 @@ mod shelf;
 mod shell;
 mod start;
 mod theme;
+mod winter;
 mod toasts;
 mod trash;
 mod tray;
@@ -129,6 +130,7 @@ enum Event {
     Flash(HWND),
     Windows, // pencere açıldı ya da kapandı
     Focus,
+    Winter,
     Tick,
     Poll,
     Screen,
@@ -188,6 +190,7 @@ extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         keys::ESCAPE if shelf::cancel() => {}
         WM_APP..=AUDIO_FALLBACK => push(Event::Message(msg, w.0)),
+        WM_TIMER if w.0 == 3 => push(Event::Winter),
         WM_TIMER => push(if w.0 == 1 { Event::Tick } else { Event::Poll }),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => push(Event::Wallpaper),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => push(Event::Screen),
@@ -464,6 +467,7 @@ struct App {
     bubble_until: Instant,
     console: Console,
     pins: Vec<shell::Pin>,
+    winter: winter::Scene,
     look: Look,
     gauges: [Gauge; 3],
     time: (String, String),
@@ -510,6 +514,16 @@ fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         match args.get(1).map(String::as_str) {
+            Some("--lisans") => {
+                let text = concat!(include_str!("../LICENSE"), "\n", include_str!("../THIRD-PARTY.txt"));
+                if let Some(path) = std::env::var_os("TEMP") {
+                    let file = std::path::PathBuf::from(path).join("Adalar-Plus-Lisanslar.txt");
+                    if std::fs::write(&file, text).is_ok() {
+                        let _ = std::process::Command::new("notepad.exe").arg(file).spawn();
+                    }
+                }
+                return Ok(());
+            }
             Some("--bekci") => {
                 let number = |n: usize| args.get(n).and_then(|p| p.parse().ok()).unwrap_or(0);
                 bar::guard(number(2), number(3));
@@ -622,6 +636,7 @@ impl App {
             bubble_until: Instant::now(),
             console: Console::default(),
             pins: first_pins(),
+            winter: winter::Scene::default(),
             look,
             gauges: [gauge("\u{E95B}", false), gauge("\u{E765}", false), gauge("\u{E950}", true)],
             time: Default::default(),
@@ -1018,6 +1033,7 @@ impl App {
             Event::Windows => self.ticks = 0,
             Event::Focus => self.focus(),
             Event::Tick => self.tick(),
+            Event::Winter => self.winter.paint(&mut self.g, &self.look),
             Event::Poll => self.poll(),
             Event::Wallpaper => {
                 theme::forget_wallpaper();
@@ -1544,6 +1560,8 @@ impl App {
                 Row::Split(pick(&THEMES[8..], self.look.theme.wrapping_sub(8), |i| Act::Theme(i+8))),
                 Row::Split(pick(&SHAPES, self.look.shape, Act::Shape)),
                 Row::Colors(self.look.accent),
+                Row::Split(pick(&["Petsiz", "Kedi", "Köpek"], self.look.pet, Act::Pet)),
+                toggle("\u{E9CA}", "Masaüstünde kar", self.look.snow, Act::Snow),
                 Row::Tune(0, "Boyut", format!("%{:.0}", self.look.size * 100.0)),
                 Row::Tune(1, "Kalınlık", format!("{:.0}", self.look.height)),
                 Row::Tune(2, "Büyüme", format!("%{:.0}", self.look.grow * 62.0)),
@@ -1823,6 +1841,16 @@ impl App {
             Act::Tune(n, part) => {
                 self.look.set_part(n, part);
                 return self.look_changed();
+            }
+            Act::Pet(n) => {
+                self.look.pet = n;
+                self.look.save();
+                return self.refresh_menu();
+            }
+            Act::Snow => {
+                self.look.snow = !self.look.snow;
+                self.look.save();
+                return self.refresh_menu();
             }
             Act::Theme(n) => {
                 theme::choose(&mut self.look, n);
@@ -2325,6 +2353,8 @@ impl App {
                 s.panels[SHELF].dirty = true;
             }
         }
+        let desktop = matches!(shell::class_of(front).as_str(), "Progman" | "WorkerW" | "Ada");
+        self.winter.update(self.window(), desktop, &self.look);
         self.ticks = self.ticks.wrapping_add(1);
         if self.ticks % 5 != 1 {
             return self.arrange();

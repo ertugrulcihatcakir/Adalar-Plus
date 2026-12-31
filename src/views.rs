@@ -26,6 +26,8 @@ pub enum Act {
     Tune(usize, f32),
     LookReset,
     Theme(u8),
+    Pet(u8),
+    Snow,
     Shape(u8),
     Accent(u8),
     SmartHide,

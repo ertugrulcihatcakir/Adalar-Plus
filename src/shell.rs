@@ -234,6 +234,8 @@ pub struct Look {
     pub opacity: f32,
     pub theme: u8,
     pub shape: u8,
+    pub pet: u8,
+    pub snow: bool,
     pub accent: u8, // 0: duvar kâğıdından
     pub smart: bool,  // pencere değince gizlen
     pub toasts: bool, // bildirimleri biz gösterelim
@@ -246,7 +248,7 @@ impl Look {
         grow: 0.8,
         opacity: 0.93,
         theme: 0,
-        shape: 0,
+        shape: 0, pet: 1, snow: true,
         accent: 1,
         smart: false,
         toasts: true,
@@ -270,9 +272,13 @@ impl Look {
         let mut look = Self::DEFAULT;
         if let [size, height, grow, ref rest @ ..] = all[..] {
             look = Look { size, height, grow, ..look };
-            if let [opacity, theme, shape, accent, smart, toasts] = rest[..] {
+            if let [opacity, theme, shape, accent, smart, toasts, ref extras @ ..] = rest[..] {
                 let pick = |v: f32, count: usize| (v as usize).min(count - 1) as u8;
                 look.opacity = opacity;
+                if let [pet, snow, ..] = extras[..] {
+                    look.pet = pick(pet, 3);
+                    look.snow = snow > 0.0;
+                }
                 look.theme = pick(theme, THEMES.len());
                 look.shape = pick(shape, SHAPES.len());
                 look.accent = pick(accent, ACCENTS);
@@ -285,8 +291,8 @@ impl Look {
 
     pub fn save(&self) {
         write_setting(SETTINGS, w!("Gorunum"), &format!(
-            "{:.3} {:.2} {:.3} {:.3} {} {} {} {} {}",
-            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8
+            "{:.3} {:.2} {:.3} {:.3} {} {} {} {} {} {} {}",
+            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8, self.pet, self.snow
         ));
     }
 }

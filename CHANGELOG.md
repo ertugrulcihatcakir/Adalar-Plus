@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 0.3.0 · Masaüstü arkadaşları
+
+- Kedi ve köpek animasyonları ile ayrı açılıp kapatılabilen kar yağışı eklendi.
+- Eski görünüm ayarları okunmaya devam ediyor.
+- Tek dosyalık Windows x64 sürümü hazırlandı. Lisans metinleri EXE içine eklendi.
+
 ## 0.2.0 · Adalar Plus’ın ilk genel sürümü
 
 Temel sürüm [mestretero/ADALAR@7ebd707](https://github.com/mestretero/ADALAR/commit/7ebd7076319cec10ef15e4d0424a172ee9ee9c83).
