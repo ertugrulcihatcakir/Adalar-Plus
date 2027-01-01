@@ -137,7 +137,6 @@ enum Event {
     Flash(HWND),
     Windows, // pencere açıldı ya da kapandı
     Focus,
-    Winter,
     Tick,
     Poll,
     Screen,
@@ -197,7 +196,6 @@ extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         keys::ESCAPE if shelf::cancel() => {}
         WM_APP..=PHONE_FOLDER => push(Event::Message(msg, w.0)),
-        WM_TIMER if w.0 == 3 => push(Event::Winter),
         WM_TIMER => push(if w.0 == 1 { Event::Tick } else { Event::Poll }),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => push(Event::Wallpaper),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => push(Event::Screen),
@@ -796,6 +794,7 @@ impl App {
             // Uykudan uyanınca geçen süreyi sayma, yoksa ilk karede sıçrar.
             let dt = if idle { 0.004 } else { (now - last).as_secs_f32().min(0.05) };
             last = now;
+            self.winter.paint(&mut self.g,&self.look);
             let moving = self.step(dt);
             self.paint();
             if bench && begin.elapsed().as_secs_f32() > 3.0 && !idle {
@@ -806,7 +805,7 @@ impl App {
                 if moving {
                     let _ = DwmFlush(); // ekranın bir sonraki karesini bekle
                 } else {
-                    WaitMessage()?;
+                    self.winter.wait(&mut self.g,&self.look)?;
                 }
             }
         }
@@ -1078,7 +1077,6 @@ impl App {
             Event::Windows => self.ticks = 0,
             Event::Focus => self.focus(),
             Event::Tick => self.tick(),
-            Event::Winter => self.winter.paint(&mut self.g, &self.look),
             Event::Poll => self.poll(),
             Event::Wallpaper => {
                 theme::forget_wallpaper();
@@ -1088,6 +1086,7 @@ impl App {
                 }
             }
             Event::Screen => {
+                self.winter.refresh_rate();
                 let now = shell::monitors();
                 let same = now.len() == self.screens.len()
                     && now.iter().zip(&self.screens).all(|(a, s)| {
@@ -1962,6 +1961,11 @@ impl App {
                 self.look.save();
                 return self.refresh_menu();
             }
+            Act::SnowSpeed(index) => {
+                shell::write_setting(shell::SETTINGS,w!("SnowSpeed"),&index.to_string());
+                self.winter.refresh_rate();
+                return self.refresh_menu();
+            }
             Act::Snow => {
                 self.look.snow = !self.look.snow;
                 self.look.save();
@@ -2558,7 +2562,7 @@ impl App {
             self.notes.clear();
             self.winter=Default::default();
         }
-        if !pause { self.winter.update(self.window(), &open, &self.look); }
+        if !pause { self.winter.update(&open, &self.look); }
         self.windows = open.iter().map(|w| w.hwnd).collect();
         let asking = self.screens.iter().any(|s| s.dock.asking());
         if asking && !self.asked {

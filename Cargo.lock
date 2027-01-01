@@ -3,16 +3,6 @@
 version = 4
 
 [[package]]
-name = "tamga"
-version = "0.7.0"
-dependencies = [
- "serde_json",
- "windows",
- "windows-core",
- "windows-numerics",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -104,6 +94,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tamga"
+version = "0.8.0"
+dependencies = [
+ "serde_json",
+ "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]

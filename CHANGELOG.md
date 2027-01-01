@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 0.8.0 · Kar yağışı ve temalı masaüstü dostları
+
+- **TAMGA Ayarları → Masaüstü → Kar yağışı · Kare hızı** bölümünden 30, 60, 120 FPS veya Otomatik seçilebilir. Varsayılan 60 FPS’dir. Otomatik, ana monitörün yenileme hızını hedefler.
+- Kar tanelerinin konumları toplu güncellenir. Aynı pikselde kalan taneler için işlem yapılmaz. Masaüstü tamamen kapandığında efektler durur.
+- Performans modu açıkken masaüstü dostu daha seyrek çizilir. Karın kare hızı ayrı ayarlanır.
+- Sekiz masaüstü dostunun renkleri ve aksesuarları 11 temaya uyum sağlar. Seçilen dostun büyük önizlemesi Masaüstü ayarlarında görünür.
+
 ## 0.7.0 · TAMGA
 
 - Çepni, TAMGA adını ve turkuaz cam damga simgesini aldı. Windows dosyası `tamga.exe` oldu.

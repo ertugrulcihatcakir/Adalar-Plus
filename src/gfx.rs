@@ -242,6 +242,15 @@ impl Gfx {
     }
 
     /// Sonraki çizimleri (ekran ölçeğine göre) kaydırır.
+    pub fn scaled_at(&self, x:f32, y:f32, factor:f32, paint:impl FnOnce()) {
+        let (ox,oy)=self.at.get();
+        let s=self.scale;
+        let m=Matrix3x2 { M11:s*factor, M12:0., M21:0., M22:s*factor, M31:(ox+x)*s, M32:(oy+y)*s };
+        unsafe { self.rt.SetTransform(&m) }
+        paint();
+        self.shift(ox,oy);
+    }
+
     pub fn shift(&self, x: f32, y: f32) {
         self.at.set((x, y));
         let s = self.scale;

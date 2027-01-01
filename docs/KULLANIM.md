@@ -21,7 +21,8 @@ Başlat menüsündeki dişliye tıklayın veya Başlat simgesine sağ tıklayıp
 - **Mikrofon düğmesi** Windows varsayılan kayıt aygıtını tek tıkla sessize alır veya açar. Düğmeyi gizlemek mikrofonun durumunu değiştirmez. Başka bir giriş aygıtı kullanan uygulamalar etkilenmez.
 - **Düşük pil uyarısı** şarja bağlı olmayan cihazlarda %15 ve altında bir kez gösterilir. Şarj başlarsa veya pil %20 üzerine çıkarsa yeniden etkinleşir.
 - **Dynamic Island** yeni şarkıyı ve BatteryHub üzerinden yeniden bağlanan fare veya klavyeyi kısa süreliğine gösterir. Oyun sırasında ve başka bir panel açıkken araya girmez.
-- **Performans modu** sensör ve ağ ölçüm aralığını 3 saniyeden 6 saniyeye, masaüstü animasyonlarının kare aralığını 60 ms yerine 100 ms olacak şekilde ayarlar. Kar ve masaüstü dostu açık kalabilir.
+- **Performans modu** sensör ve ağ ölçüm aralığını 3 saniyeden 6 saniyeye, masaüstü dostunun kare aralığını 60 ms’den 100 ms’ye çıkarır.
+- **Masaüstü → Kar yağışı · Kare hızı** ayarı performans modundan bağımsızdır. 30 FPS daha az işlemci yükü için uygundur. Varsayılan 60 FPS’dir. 120 FPS veya Otomatik seçilebilir. Otomatik, ana ekranın yenileme hızını hedefler (en fazla 500 FPS). Sabit seçenekler de ekranın yenileme hızıyla sınırlıdır. Masaüstü tamamen örtüldüğünde animasyon durur.
 
 Solda yer azaldığında önce ağ hızı, sonra mikrofon düğmesi gizlenir. Mikrofon kontrolü ayarlarda da kullanılabilir.
 

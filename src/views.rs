@@ -33,6 +33,7 @@ pub enum Act {
     Theme(u8),
     Pet(u8),
     Snow,
+    SnowSpeed(u8),
     Shape(u8),
     Accent(u8),
     SmartHide,
@@ -207,6 +208,7 @@ impl Slider {
 // ---- Satırlı menü ----
 
 pub enum Row {
+    PetPreview(u8),
     Switch(&'static str,bool,Act),
     Caption(String),
     Item { glyph: &'static str, text: String, note: String, on: bool, act: Act },
@@ -229,6 +231,7 @@ pub fn item(glyph: &'static str, text: impl Into<String>, act: Act) -> Row {
 impl Row {
     fn height(&self) -> f32 {
         match self {
+            Row::PetPreview(_) => 104.0,
             Row::Caption(_) => 26.0,
             Row::Switch(..) | Row::Item { .. } => 34.0,
             Row::Split(_) | Row::Colors(_) | Row::Paints(_) => 38.0,
@@ -276,7 +279,7 @@ impl List {
             let h = row.height();
             if y >= top && y < top + h {
                 return match row {
-                    Row::Caption(_) => None,
+                    Row::PetPreview(_) | Row::Caption(_) => None,
                     Row::Split(parts) => {
                         Some((i, ((x - left) / (self.width - left - PAD) * parts.len() as f32) as usize))
                     }
@@ -367,6 +370,12 @@ impl View for List {
                     g.fill(rect(left,y+8.,36.,18.),9.,if *on {pal().accent}else{pal().text.alpha(0.22)});
                     g.fill(rect(left+if *on{21.}else{3.},y+11.,12.,12.),6.,if *on{Color(0.08,0.09,0.12,1.)}else{pal().text});
                 }
+                Row::PetPreview(id) => {
+                    g.fill(rect(x,y+5.,inner,94.),14.,pal().accent.alpha(0.12));
+                    crate::winter::icon(g,*id,x+20.,y+20.,1.);
+                    g.text(crate::winter::PETS[*id as usize],&g.value,rect(x+120.,y+24.,inner-130.,24.),pal().text);
+                    g.text(THEMES[pal().style as usize],&g.body,rect(x+120.,y+49.,inner-130.,24.),pal().faint);
+                }
                 Row::Caption(text) => g.text(text, &g.label, rect(x + 10.0, y + 4.0, inner - 20.0, 20.0), pal().faint),
                 Row::Item { glyph, text, note, on, .. } => {
                     hover_fill(g, rect(x, y + 1.0, inner, 32.0), 10.0, lit(0));
@@ -381,14 +390,19 @@ impl View for List {
                 Row::Split(parts) => {
                     g.fill(rect(x, y + 3.0, inner, 32.0), 10.0, pal().text.alpha(0.05));
                     let each = inner / parts.len() as f32;
-                    for (n, (text, on, _)) in parts.iter().enumerate() {
+                    for (n, (text, on, action)) in parts.iter().enumerate() {
                         let r = rect(x + n as f32 * each + 2.0, y + 5.0, each - 4.0, 28.0);
                         if *on {
                             g.fill(r, 8.0, pal().text.alpha(0.16));
                         } else {
                             hover_fill(g, r, 8.0, lit(n));
                         }
-                        g.text(text, &g.middle, r, if *on { pal().text } else { pal().faint });
+                        let mut label=r;
+                        if let Act::Pet(id @ 1..=8)=action {
+                            crate::winter::icon(g,*id,r.left.round()+5.,r.top+6.,0.25);
+                            label.left+=26.;
+                        }
+                        g.text(text, &g.middle, label, if *on { pal().text } else { pal().faint });
                     }
                 }
                 Row::Paints(all) => {

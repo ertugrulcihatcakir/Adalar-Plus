@@ -16,7 +16,7 @@ pub struct Scene {
     layer: Option<Layer>,
     start: Option<Instant>,
 }
-struct Sprite(HWND);
+struct Sprite(HWND, std::cell::Cell<Option<(i32, i32)>>);
 impl Drop for Sprite {
     fn drop(&mut self) {
         unsafe {
@@ -42,11 +42,15 @@ impl Sprite {
                 None,
             )
             .ok()
-            .map(Self)
+            .map(|h| Self(h, std::cell::Cell::new(None)))
         }
     }
     fn place(&self, x: i32, y: i32, initial: bool) {
         unsafe {
+            if !initial && self.1.get() == Some((x, y)) {
+                return;
+            }
+            self.1.set(Some((x, y)));
             let flags = SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
             if initial || !IsWindowVisible(self.0).as_bool() || IsIconic(self.0).as_bool() {
                 if IsIconic(self.0).as_bool() {
@@ -67,20 +71,139 @@ impl Sprite {
         }
     }
 }
+const MAX_FLAKES: usize = 72;
 struct Layer {
-    timer: HWND,
+    clock: FrameClock,
+    next_pet: Instant,
     size: (i32, i32),
     flakes: Vec<Sprite>,
     pet: Option<(Sprite, Surface)>,
     first: bool,
 }
-impl Drop for Layer {
-    fn drop(&mut self) {
+
+use std::time::Duration;
+use windows::Win32::{
+    Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0},
+    Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS},
+    System::Threading::{
+        CreateWaitableTimerExW, SetWaitableTimer, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+        TIMER_ALL_ACCESS,
+    },
+};
+
+pub const SPEEDS: [&str; 4] = ["30 FPS", "60 FPS", "120 FPS", "Otomatik"];
+pub fn setting() -> u8 {
+    shell::read_setting(shell::SETTINGS, w!("SnowSpeed"))
+        .and_then(|s| s.parse().ok())
+        .filter(|n: &u8| (*n as usize) < SPEEDS.len())
+        .unwrap_or(1)
+}
+
+fn refresh_rate() -> u32 {
+    let mut mode = DEVMODEW::default();
+    mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+    if unsafe { EnumDisplaySettingsW(None, ENUM_CURRENT_SETTINGS, &mut mode) }.as_bool()
+        && mode.dmDisplayFrequency > 1
+    {
+        mode.dmDisplayFrequency
+    } else {
+        60
+    }
+}
+
+fn period(index: u8, hz: u32) -> Duration {
+    let fps = match index {
+        0 => 30,
+        2 => 120,
+        3 => hz.clamp(1, 500),
+        _ => 60,
+    };
+    Duration::from_secs_f64(1. / fps.min(hz.max(1)) as f64)
+}
+
+fn pet_period() -> Duration {
+    Duration::from_millis(if crate::extras::enabled(crate::extras::ECO) {
+        100
+    } else {
+        60
+    })
+}
+
+struct FrameClock {
+    handle: Option<HANDLE>,
+    next: Instant,
+    interval: Duration,
+}
+impl FrameClock {
+    fn new(snow: bool) -> Self {
+        let interval = if snow {
+            period(setting(), refresh_rate())
+        } else {
+            pet_period()
+        };
+        let handle = unsafe {
+            CreateWaitableTimerExW(
+                None,
+                None,
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS.0,
+            )
+        }
+        .ok();
+        Self {
+            handle,
+            next: Instant::now(),
+            interval,
+        }
+    }
+    fn due(&mut self) -> bool {
+        let now = Instant::now();
+        if now < self.next {
+            return false;
+        }
+        self.next += self.interval;
+        if self.next <= now {
+            self.next = now + self.interval;
+        }
+        true
+    }
+    fn wait(&self) -> bool {
+        let delay = self.next.saturating_duration_since(Instant::now());
+        if delay.is_zero() {
+            return false;
+        }
         unsafe {
-            let _ = KillTimer(Some(self.timer), 3);
+            if let Some(h) = self.handle {
+                let due = -((delay.as_nanos() / 100).max(1) as i64);
+                if SetWaitableTimer(h, &due, 0, None, None, false).is_ok() {
+                    return MsgWaitForMultipleObjectsEx(
+                        Some(&[h]),
+                        u32::MAX,
+                        QS_ALLINPUT,
+                        MWMO_INPUTAVAILABLE,
+                    ) == WAIT_OBJECT_0;
+                }
+            }
+            MsgWaitForMultipleObjectsEx(
+                None,
+                delay.as_millis() as u32 + 1,
+                QS_ALLINPUT,
+                MWMO_INPUTAVAILABLE,
+            );
+        }
+        false
+    }
+}
+impl Drop for FrameClock {
+    fn drop(&mut self) {
+        if let Some(h) = self.handle {
+            unsafe {
+                let _ = CloseHandle(h);
+            }
         }
     }
 }
+
 fn walk(t: f32) -> (f32, bool) {
     let phase = (t / 32.).rem_euclid(2.);
     (1. - (1. - phase).abs(), phase > 1.)
@@ -133,7 +256,7 @@ fn covered(screen: RECT, windows: impl Iterator<Item = RECT>) -> bool {
     false
 }
 impl Scene {
-    pub fn update(&mut self, timer: HWND, open: &[AppWindow], look: &Look) {
+    pub fn update(&mut self, open: &[AppWindow], look: &Look) {
         if !look.snow && look.pet == 0 {
             self.layer = None;
             return;
@@ -163,7 +286,7 @@ impl Scene {
         self.layer = None;
         let mut flakes = Vec::new();
         if look.snow {
-            for _ in 0..(w * h / 36000).clamp(32, 72) {
+            for _ in 0..(w * h / 36000).clamp(32, MAX_FLAKES as i32) {
                 if let Some(s) = Sprite::new() {
                     flakes.push(s)
                 }
@@ -176,20 +299,39 @@ impl Scene {
         };
         self.start.get_or_insert_with(Instant::now);
         self.layer = Some(Layer {
-            timer,
+            clock: FrameClock::new(look.snow),
+            next_pet: Instant::now(),
             size: (w, h),
             flakes,
             pet,
             first: true,
         });
-        unsafe {
-            SetTimer(Some(timer), 3, if crate::extras::enabled(crate::extras::ECO){100}else{60}, None);
+    }
+    pub fn refresh_rate(&mut self) {
+        if let Some(layer) = &mut self.layer {
+            if !layer.flakes.is_empty() {
+                layer.clock.interval = period(setting(), refresh_rate());
+                layer.clock.next = Instant::now();
+            }
         }
+    }
+    pub fn wait(&mut self, g: &mut Gfx, look: &Look) -> windows::core::Result<()> {
+        if self.layer.is_none() {
+            return unsafe { WaitMessage() };
+        }
+        // Kar tek başına güncellenirken diğer panellerin çizim döngüsünü çalıştırma.
+        while self.layer.as_ref().is_some_and(|l| l.clock.wait()) {
+            self.paint(g, look);
+        }
+        Ok(())
     }
     pub fn paint(&mut self, g: &mut Gfx, look: &Look) {
         let (Some(l), Some(start)) = (&mut self.layer, self.start) else {
             return;
         };
+        if !l.clock.due() {
+            return;
+        }
         let t = start.elapsed().as_secs_f32();
         let (w, h) = (l.size.0 as f32, l.size.1 as f32);
         let old = g.scale;
@@ -200,6 +342,8 @@ impl Scene {
         } else {
             None
         };
+        let mut moves = [(0usize, 0i32, 0i32); MAX_FLAKES];
+        let mut count = 0;
         for (i, s) in l.flakes.iter().enumerate() {
             let n = (i + 1) as f32;
             let d = (n * 0.618034).fract();
@@ -219,9 +363,47 @@ impl Scene {
                 });
                 g.push(s.0, tile, POINT { x, y }, 1.);
             }
-            s.place(x, y, l.first);
+            if l.first || unsafe { !IsWindowVisible(s.0).as_bool() || IsIconic(s.0).as_bool() } {
+                s.place(x, y, true);
+            } else if s.1.get() != Some((x, y)) {
+                moves[count] = (i, x, y);
+                count += 1;
+            }
         }
-        if let Some((s, img)) = &l.pet {
+        if count > 0 {
+            // Commit the changed positions together, without allocating a frame buffer.
+            let moves = &moves[..count];
+            let result = (|| unsafe {
+                let mut batch = BeginDeferWindowPos(count as i32)?;
+                for &(i, x, y) in moves {
+                    batch = DeferWindowPos(
+                        batch,
+                        l.flakes[i].0,
+                        None,
+                        x,
+                        y,
+                        0,
+                        0,
+                        SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER,
+                    )?;
+                }
+                EndDeferWindowPos(batch)
+            })();
+            for &(i, x, y) in moves {
+                let sprite = &l.flakes[i];
+                if result.is_ok() {
+                    sprite.1.set(Some((x, y)))
+                } else {
+                    sprite.place(x, y, false)
+                }
+            }
+        }
+        if let Some((s, img)) = l
+            .pet
+            .as_ref()
+            .filter(|_| l.flakes.is_empty() || Instant::now() >= l.next_pet)
+        {
+            l.next_pet = Instant::now() + pet_period();
             let (p, left) = walk(t);
             let x = (18. + p * (w - 110.).max(0.)).round() as i32;
             let y = (h
@@ -276,18 +458,120 @@ fn desktop_occlusion() {
     assert!(covered(screen, [screen].into_iter()));
     assert!(!covered(screen, std::iter::empty()));
 }
+// The same palette is used by the desktop sprite and the settings thumbnails.
+struct Coat {
+    ink: Color,
+    white: Color,
+    trim: Color,
+    tint: Color,
+    strength: f32,
+    style: u8,
+}
+
+fn rgb(hex: u32) -> Color {
+    Color(
+        (hex >> 16) as f32 / 255.,
+        ((hex >> 8) & 255) as f32 / 255.,
+        (hex & 255) as f32 / 255.,
+        1.,
+    )
+}
+
+impl Coat {
+    fn current() -> Self {
+        use crate::theme::*;
+        let p = pal();
+        let (ink, white, trim, tint, strength) = match p.style {
+            LIGHT => (0x443650, 0xfffcf3, p.accent, rgb(0xffd5de), 0.32),
+            GLASS => (0x23374d, 0xe2faff, p.accent, rgb(0x98dfef), 0.36),
+            WALLPAPER => (0x191825, 0xffffff, p.accent, p.accent, 0.54),
+            AURORA => (0x102244, 0xcafff4, p.good, rgb(0x8660fc), 0.54),
+            LINEN => (0x514031, 0xfff1cf, rgb(0x719084), rgb(0xdab589), 0.57),
+            PIXEL => (0x301657, 0xffedf9, rgb(0xf750b9), rgb(0xb681ff), 0.32),
+            COPPER => (0x321921, 0xffdeb0, rgb(0xffa76b), rgb(0xc66735), 0.64),
+            HOLIDAY => (0x0c302a, 0xfff7dc, rgb(0xed3549), rgb(0xffbe58), 0.16),
+            ARCADE => (0x150b42, 0xd7ffff, p.good, rgb(0xff3796), 0.38),
+            LIQUID => (0x102f56, 0xe9fbff, p.accent, rgb(0x30c4ff), 0.57),
+            _ => (0x211b2a, 0xfff4df, p.accent, p.accent, 0.09),
+        };
+        Self {
+            ink: rgb(ink),
+            white: rgb(white),
+            trim,
+            tint,
+            strength,
+            style: p.style,
+        }
+    }
+
+    fn shade(&self, base: Color, y: usize) -> Color {
+        use crate::theme::*;
+        let body = base.mix(self.tint, self.strength);
+        match self.style {
+            LIQUID | GLASS => body
+                .mix(
+                    self.white,
+                    match y {
+                        0..=3 => 0.44,
+                        4 => 0.63,
+                        5..=8 => 0.12,
+                        _ => 0.,
+                    },
+                )
+                .alpha(0.94),
+            AURORA => body.mix(self.trim, (14. - y as f32) * 0.05),
+            COPPER => body.mix(self.white, if y == 4 || y == 10 { 0.35 } else { 0. }),
+            _ => body,
+        }
+    }
+
+    fn decorate(&self, g: &Gfx, left: bool, id: u8, t: f32) {
+        use crate::theme::*;
+        let x = if left { 65. } else { 11. };
+        let star = |x: f32, y: f32, c: Color| {
+            g.fill(rect(x - 1.5, y - 5., 3., 10.), 0., c);
+            g.fill(rect(x - 5., y - 1.5, 10., 3.), 0., c);
+        };
+        match self.style {
+            HOLIDAY => {
+                let x = if id <= 2 { 54. } else { 39. };
+                let x = if left { 76. - x } else { x };
+                let y = if id <= 2 || id == 3 { 9. } else { 8. };
+                g.fill(rect(x - 9., y - 6., 8., 6.), 1., rgb(0x039564));
+                g.fill(rect(x + 1., y - 6., 8., 6.), 1., rgb(0x45ce81));
+                g.fill(rect(x - 4., y - 4., 8., 8.), 4., rgb(0xed273f));
+                g.fill(rect(x - 2., y - 3., 3., 3.), 1., self.white);
+                star(if left { 66. } else { 10. }, 10., pal().good);
+            }
+            GLASS | LIQUID | AURORA => {
+                let twinkle = 0.72 + 0.25 * (t * 3.).sin();
+                star(x, 10., self.white.alpha(twinkle));
+                g.fill(rect(x + 5., 15., 4., 4.), 2., self.trim);
+            }
+            ARCADE | PIXEL => {
+                for (a, b, w) in [(0., 0., 4.), (8., 0., 4.), (0., 4., 12.), (4., 8., 4.)] {
+                    g.fill(rect(x - 6. + a, 3. + b, w, 4.), 0., pal().bad);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn icon(g: &Gfx, id: u8, x: f32, y: f32, scale: f32) {
+    g.scaled_at(x, y, scale, || draw_pet(g, false, id, 1.65));
+}
+
 // Original pixel sprites. Mirror the whole pose when the pet turns.
 fn pet(g: &Gfx, x: f32, y: f32, left: bool, dog: bool, t: f32) {
     let step = (t * 6.) as usize % 4;
-    let ink = Color(0.13, 0.1, 0.16, 1.);
-    let fur = if dog {
-        Color(0.69, 0.37, 0.2, 1.)
-    } else {
-        Color(1., 0.61, 0.21, 1.)
-    };
-    let cream = Color(1., 0.94, 0.79, 1.);
-    let dark = Color(0.46, 0.23, 0.16, 1.);
-    let scarf = Color(0.04, 0.76, 0.72, 1.);
+
+    let coat = Coat::current();
+    let ink = coat.ink;
+    let fur = if dog { rgb(0xaf6034) } else { rgb(0xff9b36) };
+    let cream = coat.white;
+    let dark = ink.mix(fur, 0.38);
+    let scarf = coat.trim;
     let mut rows = [
         "..........#.....#..",
         "..........##...##..",
@@ -336,7 +620,7 @@ fn pet(g: &Gfx, x: f32, y: f32, left: bool, dog: bool, t: f32) {
         };
         let b = 10 - i;
         block(a, b, ink);
-        block(a, b - 1, if i == 5 { cream } else { fur });
+        block(a, b - 1, if i == 5 { cream } else { coat.shade(fur, b) });
     }
     for (b, row) in rows.iter().enumerate() {
         for (a, c) in row.bytes().enumerate() {
@@ -345,7 +629,7 @@ fn pet(g: &Gfx, x: f32, y: f32, left: bool, dog: bool, t: f32) {
                 b + step % 2,
                 match c {
                     b'#' => ink,
-                    b'f' => fur,
+                    b'f' => coat.shade(fur, b),
                     b'c' => cream,
                     b'd' => dark,
                     b't' => scarf,
@@ -356,7 +640,7 @@ fn pet(g: &Gfx, x: f32, y: f32, left: bool, dog: bool, t: f32) {
     }
     for (i, a) in [5, 7, 11, 13].into_iter().enumerate() {
         let lift = usize::from((step + i) % 4 == 0);
-        block(a, 13, fur);
+        block(a, 13, coat.shade(fur, 13));
         block(a, 14 - lift, cream);
         block(a + 1, 14 - lift, cream);
     }
@@ -487,15 +771,17 @@ fn draw_pet(g: &Gfx, left: bool, id: u8, t: f32) {
         return;
     }
     if id <= 2 {
-        return pet(g, 0., 0., left, id == 2, t);
+        pet(g, 0., 0., left, id == 2, t);
+        return Coat::current().decorate(g, left, id, t);
     }
     let Some(rows) = FRIENDS.get((id - 3) as usize) else {
         return;
     };
     let phase = (t * if id == 7 { 10. } else { 5. }) as usize % 4;
     let blink = t % 4.3 < 0.15;
-    let ink = Color(0.12, 0.10, 0.18, 1.);
-    let white = Color(1., 0.97, 0.90, 1.);
+    let coat = Coat::current();
+    let ink = coat.ink;
+    let white = coat.white;
     let sway = if id == 6 { [-1, 0, 1, 0][phase] } else { 0 };
     g.fill(rect(13., 59., 50., 5.), 2.5, ink.alpha(0.28));
     for (b, row) in rows.iter().enumerate() {
@@ -516,11 +802,17 @@ fn draw_pet(g: &Gfx, left: bool, id: u8, t: f32) {
                 b'o' => Color(1., 0.42, 0.10, 1.),
                 b'y' => Color(1., 0.83, 0.20, 1.),
                 b'b' => Color(0.15, 0.24, 0.41, 1.),
-                b'r' => Color(1., 0.24, 0.29, 1.),
-                b't' => Color(0.02, 0.8, 0.75, 1.),
+                b'r' => coat.trim,
+                b't' => coat.trim,
                 b'g' => Color(0.38, 0.83, 0.32, 1.),
                 b'c' => Color(0.88, 0.98, 0.52, 1.),
                 _ => continue,
+            };
+            let col = match c {
+                b'o' | b'y' | b'g' | b'c' => coat.shade(col, b),
+                b'b' => col.mix(coat.tint, coat.strength * 0.45),
+                b'w' if b > 8 => white.mix(coat.tint, coat.strength * 0.4),
+                _ => col,
             };
             let x = if left { 18 - a } else { a };
             let offset = if !foot && b < 7 { sway } else { 0 };
@@ -543,6 +835,7 @@ fn draw_pet(g: &Gfx, left: bool, id: u8, t: f32) {
             );
         }
     }
+    coat.decorate(g, left, id, t);
 }
 
 #[test]
@@ -575,5 +868,84 @@ fn pet_gallery() {
             }
         }
         std::fs::write(path, rgb).unwrap();
+    }
+    if let Some(path) = std::env::var_os("TAMGA_PET_THEMES") {
+        let s = Surface::new(816, 792).unwrap();
+        g.draw(&s, |g| {
+            for (i, name) in crate::theme::THEMES.iter().enumerate() {
+                let mut look = Look::DEFAULT;
+                crate::theme::choose(&mut look, i as u8);
+                crate::theme::apply(&look);
+                g.shift(0., 72. * i as f32);
+                g.fill(
+                    rect(0., 0., 816., 72.),
+                    0.,
+                    if i % 2 == 0 {
+                        rgb(0x37465c)
+                    } else {
+                        rgb(0x42526b)
+                    },
+                );
+                g.text(name, &g.middle, rect(0., 0., 100., 72.), rgb(0xffffff));
+                for n in 0..8 {
+                    icon(g, n + 1, 104. + 88. * n as f32, 4., 1.);
+                }
+            }
+        });
+        let mut rgb = Vec::new();
+        for y in 0..s.h {
+            for x in 0..s.w {
+                rgb.extend(s.pixel(x, y).unwrap());
+            }
+        }
+        std::fs::write(path, rgb).unwrap();
+    }
+}
+
+#[test]
+fn snow_periods() {
+    assert_eq!(period(0, 165), Duration::from_secs_f64(1. / 30.));
+    assert_eq!(period(1, 165), period(2, 60));
+    assert_eq!(period(2, 165), Duration::from_secs_f64(1. / 120.));
+    assert_eq!(period(3, 165), Duration::from_secs_f64(1. / 165.));
+}
+
+#[test]
+fn snow_profile() {
+    let Some(path) = std::env::var_os("TAMGA_SNOW_PROFILE") else {
+        return;
+    };
+    let mut g = Gfx::new(1.).unwrap();
+    let mut look = Look::DEFAULT;
+    look.pet = 4;
+    look.snow = true;
+    let mut scene = Scene::default();
+    scene.update(&[], &look);
+    assert!(!scene.layer.as_ref().unwrap().flakes.is_empty());
+    for fps in [10, 30, 60, 120, refresh_rate(), 10] {
+        let clock = &mut scene.layer.as_mut().unwrap().clock;
+        clock.interval = Duration::from_secs_f64(1. / fps as f64);
+        clock.next = Instant::now();
+        std::fs::write(&path, fps.to_string()).unwrap();
+        let start = Instant::now();
+        let mut count = 0;
+        while start.elapsed() < Duration::from_secs(3) {
+            unsafe {
+                let mut m = MSG::default();
+                while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&m);
+                    DispatchMessageW(&m);
+                }
+            }
+            if scene.layer.as_ref().unwrap().clock.next <= Instant::now() {
+                scene.paint(&mut g, &look);
+                count += 1;
+            }
+            scene.layer.as_ref().unwrap().clock.wait();
+        }
+        println!(
+            "target {fps} actual {:.1}",
+            count as f64 / start.elapsed().as_secs_f64()
+        );
     }
 }

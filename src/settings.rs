@@ -124,6 +124,11 @@ impl App {
                         _ => style.push(row),
                     }
                 }
+                desktop.push(Caption("Kar yağışı · Kare hızı".into()));
+                desktop.push(Row::Split(pick(&winter::SPEEDS,winter::setting(),Act::SnowSpeed)));
+                if (1..=8).contains(&self.look.pet) {
+                    desktop.push(Row::PetPreview(self.look.pet));
+                }
                 desktop.push(Caption(
                     "Kar ve dostun yalnızca masaüstünde görünür.".into(),
                 ));
@@ -207,7 +212,7 @@ impl App {
                     Caption("Şarkı ve cihaz bağlantılarını kısa süre gösterir.".into()),
                     Caption("Kaynak kullanımı".into()),
                     Switch("Performans modu", enabled(ECO), Act::Extra(ECO)),
-                    Caption("Sensörleri ve masaüstü animasyonlarını yavaşlatır.".into()),
+                    Caption("Sensörleri ve peti yavaşlatır. Kar hızı ayrı ayarlanır.".into()),
                 ]
             }
             _ => {

@@ -1,6 +1,6 @@
 [package]
 name = "tamga"
-version = "0.7.0"
+version = "0.8.0"
 license = "MIT"
 description = "TAMGA — Windows 11 için yüzen paneller ve uygulama dock’u"
 repository = "https://github.com/ertugrulcihatcakir/Adalar-Plus"

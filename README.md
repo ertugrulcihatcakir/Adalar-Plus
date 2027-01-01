@@ -26,6 +26,15 @@ Görselleri tam boy açmak için üzerlerine tıklayın. Önizlemeler TAMGA v0.7
 | **Donanım · Sensör seçimi** | **Donanım paneli · Ölçüm grafikleri** |
 | [![Sol adada ve panelde gösterilecek sensörler](gorseller/tamga-sensorler.png)](gorseller/tamga-sensorler.png) | <a href="gorseller/tamga-donanim.png"><img src="gorseller/tamga-donanim.png" width="320" alt="GPU, CPU, RAM, SSD ve fan ölçümleri"></a> |
 
+## TAMGA v0.8.0 ile gelenler
+
+- **TAMGA Ayarları → Masaüstü → Kar yağışı · Kare hızı** bölümünden 30, 60, 120 FPS veya Otomatik seçilebilir. Varsayılan 60 FPS’dir. Otomatik, ana monitörün yenileme hızını hedefler.
+- Kar tanelerinin konumları toplu güncellenir. Aynı pikselde kalan taneler için işlem yapılmaz. Masaüstü tamamen kapandığında efektler durur.
+- Performans modu açıkken masaüstü dostu daha seyrek çizilir. Karın kare hızı ayrı ayarlanır.
+- Sekiz masaüstü dostunun renkleri ve aksesuarları 11 temaya uyum sağlar. Seçilen dostun büyük önizlemesi Masaüstü ayarlarında görünür.
+
+**Hangi ayarı seçmeliyim?** İşlemci yükünü azaltmak için 30 FPS, günlük kullanım için 60 FPS seçin. Yüksek yenileme hızlı bir ekranda 120 FPS veya Otomatik seçeneğini deneyebilirsiniz. Gerçek kare hızı sistem yüküne ve ekranınıza bağlıdır.
+
 ## Çepni artık TAMGA
 
 v0.7.0 ile uygulamanın adı **TAMGA**, çalıştırılabilir dosyası **tamga.exe** oldu. Mevcut tema, sensör, oyun ve masaüstü ayarları korunur. GitHub adresi ve kullanıcı verilerinin konumu değişmedi.
@@ -44,7 +53,7 @@ Başlat menüsündeki dişli **TAMGA Ayarları**’nı açar. Genel, Görünüm,
 | Mikrofon | Sol adadaki mikrofona tıklayarak Windows’un varsayılan kayıt aygıtını sessize alın veya yeniden açın. |
 | Pil uyarısı | Şarjda olmayan desteklenen cihazlarda pil %15 veya altına indiğinde uyarı alın. |
 | Dynamic Island | Şarkı değiştiğinde veya BatteryHub’daki fare ya da klavye yeniden bağlandığında kısa bir bildirim görün. |
-| Performans modu | Ağ ve sensör ölçüm aralığını 3 saniyeden 6 saniyeye çıkarın. Kar ve masaüstü dostu daha düşük kare hızında çalışır. |
+| Performans modu | Ağ ve sensör ölçüm aralığını 3 saniyeden 6 saniyeye çıkarın. Masaüstü dostu daha seyrek çizilir. Karın kare hızını ayrıca seçebilirsiniz. |
 
 Bu beş seçeneği **[Ek özellikler](docs/KULLANIM.md#ek-özellikler)** bölümünden ayrı ayrı açıp kapatabilirsiniz. Sağdaki uygulama simgelerine sağ tıklayarak desteklenen uygulamaların kendi menülerini açabilirsiniz. Hoparlöre sağ tıklamak EarTrumpet menüsünü çağırır.
 
@@ -57,6 +66,10 @@ Sol adada pil simgelerinin yanındaki donanım göstergesinin üzerinde bekleyin
 [Hangi ölçümler kullanılabilir ve oyunlar nasıl algılanır?](docs/KULLANIM.md#donanım-paneli)
 
 ## Masaüstü arkadaşları ve kar
+
+Petlerin renkleri ve aksesuarları seçili temaya uyum sağlar. Ayarlar → Masaüstü bölümünde seçim yaparken simgeleri ve seçili petin büyük önizlemesini görebilirsiniz.
+
+![On bir temada sekiz masaüstü dostu](gorseller/pet-temalari.png)
 
 **Başlat simgesine sağ tık → Boyut, renk ve stil** yolunu izleyin. Kedi, köpek, tavşan, tilki, panda, penguen, civciv veya kurbağa seçin. **Petsiz** hayvanı gizler. **Masaüstünde kar** seçeneği bağımsızdır. İlk açılışta köpek ve kar etkindir. Seçimler mevcut görünüm ayarlarıyla birlikte kaydedilir.
 
