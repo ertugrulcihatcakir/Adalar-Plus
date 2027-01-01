@@ -1,6 +1,6 @@
 # Katkıda bulunma
 
-Çepni, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) tabanlı bir Windows uygulamasıdır. Bu sürüme yönelik değişiklikleri **ertugrulcihatcakir/Adalar-Plus** deposunun `main` dalına yöneltin. GitHub fork’larda hedef olarak özgün depoyu önerebilir.
+TAMGA, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) tabanlı bir Windows uygulamasıdır. Bu sürüme yönelik değişiklikleri **ertugrulcihatcakir/Adalar-Plus** deposunun `main` dalına yöneltin. GitHub fork’larda hedef olarak özgün depoyu önerebilir.
 
 1. Bu depodan kendi kopyanızı oluşturup kısa isimli bir dal açın.
 2. [Derleme rehberindeki](docs/GELISTIRME.md) standart testleri çalıştırın.

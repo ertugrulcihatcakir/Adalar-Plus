@@ -13,7 +13,7 @@ pub const TABS: [(&str, &str); 7] = [
 pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
     let p = pal();
     g.fill(rect(150., 16., 1., h - 32.), 0., p.text.alpha(0.12));
-    g.text("Çepni Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
+    g.text("TAMGA Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
     for (i, (icon, name)) in TABS.iter().enumerate() {
         let y = 56. + i as f32 * 40.;
         let active = i == page % TABS.len();
@@ -37,7 +37,7 @@ pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
         g.text(name, &g.body, rect(49., y, 96., 40.), p.text);
     }
     g.text(
-        concat!("Çepni  ·  ", env!("CARGO_PKG_VERSION")),
+        concat!("TAMGA  ·  ", env!("CARGO_PKG_VERSION")),
         &g.middle,
         rect(6., h - 45., 140., 32.),
         p.faint,
@@ -78,7 +78,7 @@ impl App {
                     Act::Autostart,
                 ),
                 Switch(
-                    "Bildirimleri Çepni ile göster",
+                    "Bildirimleri TAMGA ile göster",
                     self.look.toasts,
                     Act::OwnToasts,
                 ),
@@ -89,6 +89,9 @@ impl App {
                     self.overlay_windows,
                     Act::OverlayWindows,
                 ),
+                Caption("Telefondan al · Kayıt klasörü".into()),
+                item("\u{E8B7}",phone::folder_label(),Act::PhoneFolder),
+                item("\u{E777}","İndirilenler klasörüne dön",Act::PhoneReset),
                 Caption("Sistem".into()),
                 item(
                     "\u{E713}",

@@ -94,6 +94,8 @@ pub enum Act {
     ConvertStop,
     /// Telefondan dosya al
     Phone,
+    PhoneFolder,
+    PhoneReset,
     /// Raftakileri (ya da seçili olanı) telefona gönder
     PhoneSend,
     /// Bu dosyayı rafa koy

@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 0.7.0 · TAMGA
+
+- Çepni, TAMGA adını ve turkuaz cam damga simgesini aldı. Windows dosyası `tamga.exe` oldu.
+- **Telefondan al** ekranında **Değiştir** ile kayıt klasörü seçilebilir. Seçim **TAMGA Ayarları → Genel** bölümünden de değiştirilebilir.
+- Klasör seçimi yeni aktarımlara uygulanır. Eski dosyalar taşınmaz, aynı adlı dosyaların üzerine yazılmaz.
+
 ## 0.6.0 · Çepni
 
 - Adalar Plus artık Çepni adıyla yayımlanıyor. Windows dosyası ve Görev Yöneticisi işlem adı `cepni.exe` oldu.

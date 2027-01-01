@@ -1,6 +1,6 @@
 # Geliştirme ve doğrulama
 
-[Çepni](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
+[TAMGA](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
 
 ## Kaynak koddan çalıştırma
 
@@ -13,10 +13,10 @@ rustc -Vv
 cargo --version
 cargo build --release --locked
 cargo test --release --locked
-.\target\release\cepni.exe
+.\target\release\tamga.exe
 ```
 
-İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **Çepni’yi kapat** seçeneğini kullanın. Kurtarma için `.\target\release\cepni.exe --geri` komutu mevcuttur.
+İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **TAMGA’yı kapat** seçeneğini kullanın. Kurtarma için `.\target\release\tamga.exe --geri` komutu mevcuttur.
 
 ### Sürümün oluşturulduğu ortam
 

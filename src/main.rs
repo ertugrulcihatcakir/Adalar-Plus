@@ -116,6 +116,7 @@ const PHONED: u32 = WM_APP + 16; // telefondan haber var
 const EXPLORED: u32 = WM_APP + 18; // Gezgin'deki seçili dosya geldi
 const AUDIO_FALLBACK: u32 = WM_APP + 20;
 const MENU_FAILED: u32 = WM_APP + 21;
+const PHONE_FOLDER: u32 = WM_APP + 22;
 const MODELLED: u32 = WM_APP + 19; // 3D model okundu
 const PLACES: u32 = WM_APP + 14; // hızlı erişim listesi geldi
 const FILES: u32 = WM_APP + 13; // indirilenler listesi ya da resmi geldi
@@ -195,7 +196,7 @@ extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
         WM_KEYDOWN => push(Event::Key(w.0 as u16)),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         keys::ESCAPE if shelf::cancel() => {}
-        WM_APP..=MENU_FAILED => push(Event::Message(msg, w.0)),
+        WM_APP..=PHONE_FOLDER => push(Event::Message(msg, w.0)),
         WM_TIMER if w.0 == 3 => push(Event::Winter),
         WM_TIMER => push(if w.0 == 1 { Event::Tick } else { Event::Poll }),
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => push(Event::Wallpaper),
@@ -541,7 +542,7 @@ fn main() -> Result<()> {
             Some("--lisans") => {
                 let text = concat!(include_str!("../LICENSE"), "\n", include_str!("../THIRD-PARTY.txt"));
                 if let Some(path) = std::env::var_os("TEMP") {
-                    let file = std::path::PathBuf::from(path).join("Cepni-Lisanslar.txt");
+                    let file = std::path::PathBuf::from(path).join("TAMGA-Lisanslar.txt");
                     if std::fs::write(&file, text).is_ok() {
                         let _ = std::process::Command::new("notepad.exe").arg(file).spawn();
                     }
@@ -1102,6 +1103,12 @@ impl App {
     fn message(&mut self, m: u32, w: usize) {
         match m {
             WM_APP => self.read_gauges(),
+            PHONE_FOLDER => {
+                self.views.phone.folder=phone::folder_label();
+                self.refresh_menu();
+                self.popup.redraw=true;
+                self.tell(if w==1 {"Telefondan al klasörü değiştirildi."} else {"Kayıt klasörü değiştirilemedi."});
+            }
             MENU_FAILED => self.tell("Simge menüsü açılamadı."),
             AUDIO_FALLBACK if w < self.screens.len() => self.toggle(Kind::Tray, w, None),
             READY => {
@@ -1618,7 +1625,7 @@ impl App {
                 rows.push(Row::Volume);
                 rows.push(item("\u{E9E9}", "Uygulama sesleri", Act::Mixer));
                 rows.push(item("\u{E790}", "Boyut, renk ve stil", Act::Look));
-                rows.push(item("\u{E713}", "Çepni Ayarları", Act::Settings(0)));
+                rows.push(item("\u{E713}", "TAMGA Ayarları", Act::Settings(0)));
                 rows
             }
             Kind::Look => vec![
@@ -1638,7 +1645,7 @@ impl App {
                 item("\u{E777}", "Varsayılana dön", Act::LookReset),
             ],
             Kind::System => vec![
-                item("\u{E713}", "Çepni Ayarları", Act::Settings(0)),
+                item("\u{E713}", "TAMGA Ayarları", Act::Settings(0)),
                 toggle("\u{E7FC}", "Otomatik oyun modu", self.game.enabled, Act::GameMode),
                 Row::Item { glyph: "\u{EF3C}", text: "Renk seç".into(), note: "Win+Shift+C".into(), on: false, act: Act::PickColor },
                 item("\u{E896}", "İndirilenler", Act::Files),
@@ -1651,7 +1658,7 @@ impl App {
                 toggle("\u{E740}", "Pencerelerin üzerinde göster", self.overlay_windows, Act::OverlayWindows),
                 toggle("\u{EA8F}", "Bildirimler bizden", self.look.toasts, Act::OwnToasts),
                 toggle("\u{E7B5}", "Windows açıldığında başlat", shell::autostart(), Act::Autostart),
-                item("\u{E711}", "Çepni’yi kapat", Act::Quit),
+                item("\u{E711}", "TAMGA’yı kapat", Act::Quit),
             ],
             Kind::Power => vec![
                 item("\u{E72E}", "Kilitle", Act::Lock),
@@ -1853,6 +1860,14 @@ impl App {
             Act::Shelf => {
                 let s = self.popup.screen;
                 return self.toggle(Kind::Shelf, s, None);
+            }
+            Act::PhoneFolder => {
+                phone::choose(self.window(),PHONE_FOLDER);
+                return;
+            }
+            Act::PhoneReset => {
+                if !phone::save_folder("") {self.tell("Klasör sıfırlanamadı.");}
+                return self.refresh_menu();
             }
             Act::Phone => {
                 let s = self.screen_here();
@@ -2321,7 +2336,7 @@ impl App {
             } else if level <= LOW && !std::mem::replace(&mut self.warned[i], true) {
                 let name = if i == 1 { "Klavyenin" } else if sensors::HUB.load(Relaxed) { "Farenin" } else { "Kulaklığın" };
                 self.notify(Note {
-                    app: "Çepni".into(),
+                    app: "TAMGA".into(),
                     title: format!("{name} pili azaldı: %{level}"),
                     body: "Şarja takmayı unutma.".into(),
                     ..Default::default()

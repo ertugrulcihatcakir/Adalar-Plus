@@ -2,7 +2,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=adalar.rc");
-    println!("cargo:rerun-if-changed=gorseller/adalar-plus.ico");
+    println!("cargo:rerun-if-changed=gorseller/tamga.ico");
     println!("cargo:rerun-if-env-changed=WINDRES");
     if env::var("CARGO_CFG_TARGET_OS").unwrap() != "windows" {
         return;
@@ -25,5 +25,5 @@ fn main() {
         .status()
         .expect("Windows resource compiler required")
         .success());
-    println!("cargo:rustc-link-arg-bin=cepni={}", file.display());
+    println!("cargo:rustc-link-arg-bin=tamga={}", file.display());
 }

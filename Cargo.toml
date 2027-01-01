@@ -1,8 +1,8 @@
 [package]
-name = "cepni"
-version = "0.6.0"
+name = "tamga"
+version = "0.7.0"
 license = "MIT"
-description = "Çepni — Windows 11 için yüzen paneller ve uygulama dock’u"
+description = "TAMGA — Windows 11 için yüzen paneller ve uygulama dock’u"
 repository = "https://github.com/ertugrulcihatcakir/Adalar-Plus"
 publish = false
 edition = "2021"

@@ -3,8 +3,8 @@
 version = 4
 
 [[package]]
-name = "cepni"
-version = "0.6.0"
+name = "tamga"
+version = "0.7.0"
 dependencies = [
  "serde_json",
  "windows",

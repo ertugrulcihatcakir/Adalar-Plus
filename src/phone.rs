@@ -1,4 +1,4 @@
-//! Telefonla dosya alışverişi: karekodu okutan telefon ya seçtiği dosyaları İndirilenler'e gönderir
+//! Telefonla dosya alışverişi: karekodu okutan telefon ya seçtiği dosyaları seçilen klasöre gönderir
 //! ya da raftan seçilmiş dosyaları indirir. İkisi ayrı kapıdır; biri açıkken öbürü olmaz.
 //! Kapı yalnız pencere açıkken, yalnız ev ağına, her açılışta değişen gizli adresle açılır. Verirken yalnız
 //! baştan söylenen dosyalar sıra numarasıyla istenebilir; klasör gezme, silme ve çalıştırma diye bir istek yoktur. Dinleyen ayrı süreçtir, bozuk istek adaları etkilemez.
@@ -42,6 +42,7 @@ const WIDTH: f32 = 312.0;
 const CODE: f32 = 234.0;
 
 pub struct Phone {
+    pub folder:String,
     door: Option<ChildStdin>, // bırakılınca dinleyen süreç kapanır
     seen: Instant,
     code: Option<(String, ID2D1Bitmap)>,
@@ -51,11 +52,12 @@ pub struct Phone {
 
 impl Phone {
     pub fn new() -> Phone {
-        Phone { door: None, seen: Instant::now(), code: None, hover: false, send: vec![] }
+        Phone { folder:String::new(), door: None, seen: Instant::now(), code: None, hover: false, send: vec![] }
     }
 
     /// `send` boşsa telefondan alır, doluysa o dosyaları telefona verir.
     pub fn open(&mut self, target: HWND, message: u32, send: Vec<String>) {
+        self.folder=folder_label();
         if self.send != send {
             self.stop();
             self.send = send;
@@ -101,7 +103,7 @@ impl Phone {
 
 impl View for Phone {
     fn size(&self) -> (f32, f32) {
-        (WIDTH, 420.0)
+        (WIDTH, if self.send.is_empty(){454.0}else{420.0})
     }
     fn moved(&mut self, _: f32, y: f32) -> bool {
         let now = y >= self.button().top;
@@ -111,10 +113,13 @@ impl View for Phone {
         std::mem::take(&mut self.hover)
     }
     fn click(&mut self, _: f32, y: f32) -> Option<Act> {
+        if self.send.is_empty() && (366.0..401.0).contains(&y) {
+            return Some(Act::PhoneFolder);
+        }
         (y >= self.button().top).then(|| {
             let sent = !self.send.is_empty();
             self.stop();
-            if sent { Act::Shelf } else { Act::Files }
+            if sent { Act::Shelf } else { custom_folder().map(Act::Explorer).unwrap_or(Act::Files) }
         })
     }
     fn paint(&mut self, g: &Gfx) {
@@ -140,7 +145,7 @@ impl View for Phone {
         } else if send && s.count > 0 {
             line(290.0, &format!("{} dosyanın {} tanesi gitti.", self.send.len(), s.count), p.text);
         } else if s.count > 0 {
-            line(290.0, &format!("{} dosya geldi, İndirilenler'de.", s.count), p.text);
+            line(290.0, &format!("{} dosya kaydedildi.", s.count), p.text);
         } else if send {
             line(290.0, &format!("{} dosya hazır, kamerayla okut", self.send.len()), p.text);
         } else {
@@ -154,9 +159,14 @@ impl View for Phone {
             line(311.0, "Telefon aynı Wi-Fi'de olmalı.", p.faint);
         }
         line(340.0, "Pencere kapanınca 2 dakika daha açık kalır.", p.faint);
+        if !send {
+            g.fill(rect(16.,366.,WIDTH-32.,34.),10.,p.text.alpha(0.08));
+            g.text(&self.folder,&g.label,rect(26.,366.,185.,34.),p.text);
+            g.text("Değiştir",&g.middle,rect(216.,366.,76.,34.),p.accent);
+        }
         let b = self.button();
         g.fill(b, 11.0, p.accent.alpha(if self.hover { 0.26 } else { 0.12 }));
-        g.text(if s.busy { "Yarıda kes" } else if send { "Bitir" } else { "Bitir ve İndirilenler'i aç" }, &g.middle, b, p.text);
+        g.text(if s.busy { "Yarıda kes" } else if send { "Bitir" } else { "Bitir ve klasörü aç" }, &g.middle, b, p.text);
     }
 }
 
@@ -462,7 +472,13 @@ fn give(s: &mut TcpStream, n: usize, path: &str, view: bool, range: Option<&str>
 
 fn store(s: &mut TcpStream, first: &[u8], length: u64, name: &str) -> std::result::Result<String, &'static str> {
     const BROKEN: &str = "500 Internal Server Error";
-    let folder = PathBuf::from(crate::files::folder().ok_or(BROKEN)?);
+    let folder = PathBuf::from(custom_folder().or_else(crate::files::folder).ok_or(BROKEN)?);
+    store_in(folder,s,first,length,name)
+}
+
+fn store_in(folder: PathBuf,s:&mut TcpStream,first:&[u8],length:u64,name:&str)->std::result::Result<String,&'static str>{
+    const BROKEN: &str = "500 Internal Server Error";
+    if !folder.is_absolute() || !folder.is_dir(){return Err(BROKEN)}
     let mut free = 0u64;
     let asked = unsafe { GetDiskFreeSpaceExW(&HSTRING::from(folder.as_path()), Some(&mut free), None, None) };
     if asked.is_err() || length.saturating_add(500 << 20) > free {
@@ -590,4 +606,68 @@ mod tests {
         assert!(clean(&"ş".repeat(900)).chars().count() < 140);
         assert_eq!(decode("%C5%9Fi%20e%"), "şi e%");
     }
+}
+
+fn custom_folder() -> Option<String> {
+    crate::shell::read_setting(crate::shell::SETTINGS,w!("PhoneFolder")).filter(|v| !v.is_empty())
+}
+
+pub fn folder_label() -> String {
+    custom_folder().unwrap_or_else(||"İndirilenler".into())
+}
+
+pub fn save_folder(path:&str)->bool{
+    crate::shell::write_setting(crate::shell::SETTINGS,w!("PhoneFolder"),path);
+    crate::shell::read_setting(crate::shell::SETTINGS,w!("PhoneFolder")).as_deref()==Some(path)
+}
+
+fn pick_directory() -> Result<String> {
+    use windows::Win32::{System::Com::*,UI::Shell::*};
+    unsafe {
+        let dialog:IFileOpenDialog=CoCreateInstance(&FileOpenDialog,None,CLSCTX_INPROC_SERVER)?;
+        dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT)?;
+        dialog.SetTitle(w!("TAMGA · Telefondan gelen dosyaların klasörünü seç"))?;
+        dialog.Show(None)?;
+        let path=dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let value=path.to_string();
+        CoTaskMemFree(Some(path.as_ptr() as _));
+        Ok(value?)
+    }
+}
+
+pub fn choose(target:HWND,message:u32){
+    use windows::Win32::System::Com::*;
+    static OPEN:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    if OPEN.swap(true,Relaxed){return}
+    let target=target.0 as isize;
+    std::thread::spawn(move ||unsafe{
+        let result=CoInitializeEx(None,COINIT_APARTMENTTHREADED).ok().and_then(|_|{
+            let picked=pick_directory();
+            CoUninitialize();
+            picked
+        });
+        OPEN.store(false,Relaxed);
+        let ok=match result {
+            Err(e) if e.code()==HRESULT::from_win32(ERROR_CANCELLED.0)=>return,
+            Ok(path)=>std::path::Path::new(&path).is_dir() && save_folder(&path),
+            _=>false,
+        };
+        let _=PostMessageW(Some(HWND(target as _)),message,WPARAM(ok as usize),LPARAM(0));
+    });
+}
+
+#[test]
+fn phone_custom_store(){
+    let dir=std::env::temp_dir().join(format!("tamga-telefon-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let listener=TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut socket=TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    assert!(store_in(dir.clone(),&mut socket,b"abc",3,"ç.txt").is_err());
+    std::fs::create_dir(&dir).unwrap();
+    for (data,name) in [(b"abc","ç.txt"),(b"xyz","ç (2).txt")] {
+        let saved=store_in(dir.clone(),&mut socket,data,3,"ç.txt").unwrap();
+        assert_eq!(PathBuf::from(saved),dir.join(name));
+        assert_eq!(std::fs::read(dir.join(name)).unwrap(),data);
+    }
+    for name in ["ç.txt","ç (2).txt"] {std::fs::remove_file(dir.join(name)).unwrap();}
+    std::fs::remove_dir(dir).unwrap();
 }
