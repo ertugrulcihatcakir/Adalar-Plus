@@ -12,11 +12,19 @@ TAMGA çalışırken Windows görev çubuğunu gizler. Soldan çevre birimlerini
 >
 > Bu depo, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) projesinin [7ebd707](https://github.com/mestretero/ADALAR/tree/7ebd7076319cec10ef15e4d0424a172ee9ee9c83) sürümünden çatallanmıştır. Yüzen adalar fikri, temel Rust kodu ve ilk dört tema mestretero’ya aittir. TAMGA, [ertugrulcihatcakir](https://github.com/ertugrulcihatcakir) tarafından sürdürülen bağımsız bir türevdir. Özgün Git geçmişi ve telif bildirimi korunmuştur.
 
-![Altı yeni tema için pil göstergeleri, saat ve Başlat düğmesi](gorseller/temalar-plus.png)
-
-*Önizleme uygulamanın kendi çizim koduyla ve örnek değerlerle üretildi. Soldan sağa göstergeler, saat ve Başlat simgesi görülüyor. Tam masaüstü düzeninde Başlat düğmesi ortadaki dock’ta bulunur.*
-
 **[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/tamga.exe)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#tamga-ayarları)
+
+## Uygulama içinden görüntüler
+
+Görselleri tam boy açmak için üzerlerine tıklayın. Önizlemeler TAMGA v0.7.0’ın kendi arayüz koduyla oluşturuldu. Klasör ve donanım değerleri örnektir.
+
+| Görünüm · Liquid Glass | Genel · Telefon aktarım klasörü |
+| :---: | :---: |
+| [![Tema, şekil, renk ve boyut ayarları](gorseller/tamga-gorunum.png)](gorseller/tamga-gorunum.png) | [![Başlangıç, bildirim ve kayıt klasörü seçenekleri](gorseller/tamga-genel.png)](gorseller/tamga-genel.png) |
+| **Masaüstü · Yılbaşı teması** | **Ek özellikler · Performans modu** |
+| [![Panda ve masaüstünde kar seçimi](gorseller/tamga-masaustu.png)](gorseller/tamga-masaustu.png) | [![Ağ hızı, mikrofon, düşük pil uyarısı ve performans ayarları](gorseller/tamga-ek-ozellikler.png)](gorseller/tamga-ek-ozellikler.png) |
+| **Donanım · Sensör seçimi** | **Donanım paneli · Ölçüm grafikleri** |
+| [![Sol adada ve panelde gösterilecek sensörler](gorseller/tamga-sensorler.png)](gorseller/tamga-sensorler.png) | <a href="gorseller/tamga-donanim.png"><img src="gorseller/tamga-donanim.png" width="320" alt="GPU, CPU, RAM, SSD ve fan ölçümleri"></a> |
 
 ## Çepni artık TAMGA
 
@@ -88,6 +96,10 @@ Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve 
 Tam ekran algılanan oyun ve videolarda adalar geri çekilir. Yeni profilde ilk iki seçenek açıktır. Mevcut profillerde kayıtlı seçimler kullanılır.
 
 ## Temalar
+
+![Altı yeni tema için pil göstergeleri, saat ve Başlat düğmesi](gorseller/temalar-plus.png)
+
+*Önizleme uygulamanın kendi çizim koduyla ve örnek değerlerle üretildi. Soldan sağa göstergeler, saat ve Başlat simgesi görülüyor. Tam masaüstü düzeninde Başlat düğmesi ortadaki dock’ta bulunur.*
 
 Başlat simgesine sağ tıklayın ve **Boyut, renk ve stil** menüsünü açın. İkinci ve üçüncü satırdaki tasarımlar köşe, vurgu ve doluluk ayarlarını da seçer. Sonrasında bunları değiştirebilirsiniz.
 
