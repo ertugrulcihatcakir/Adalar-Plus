@@ -268,14 +268,18 @@ pub struct Places {
     last: Option<(Instant, String)>,
     icons: HashMap<String, Option<ID2D1Bitmap>>,
     pub code: Option<String>, // VS Code
-    jobs: Sender<Job>,
+    jobs: std::sync::OnceLock<Sender<Job>>,
+    target:(HWND,u32),
     wants: Option<(Vec<String>, String)>, // önizlenecek dosyalar ve seçili olan
 }
 
 const PLACES: PCWSTR = w!("Yerler");
 
 impl Places {
-    pub fn new(target: HWND, message: u32) -> Places {
+    fn jobs(&self)->&Sender<Job>{
+        self.jobs.get_or_init(||Self::worker(self.target.0,self.target.1))
+    }
+    fn worker(target:HWND,message:u32)->Sender<Job>{
         let (jobs, inbox) = channel::<Job>();
         let target = target.0 as isize;
         let _ = std::thread::Builder::new().stack_size(512 * 1024).spawn(move || {
@@ -326,6 +330,9 @@ impl Places {
                 }
             }
         });
+        jobs
+    }
+    pub fn new(target: HWND, message:u32)->Places{
         let places = [
             ("\u{E8FC}", "Masaüstü", known(&FOLDERID_Desktop)),
             ("\u{E8A5}", "Belgeler", known(&FOLDERID_Documents)),
@@ -335,7 +342,7 @@ impl Places {
         ];
         let var = |n: &str| std::env::var(n).unwrap_or_default();
         let code = [var("LOCALAPPDATA") + "\\Programs\\Microsoft VS Code\\Code.exe", var("ProgramFiles") + "\\Microsoft VS Code\\Code.exe"];
-        let mut fresh = Places {
+        Places {
             windows: vec![],
             folder: None,
             past: vec![],
@@ -363,11 +370,10 @@ impl Places {
             last: None,
             icons: HashMap::new(),
             code: code.into_iter().find(|p| std::path::Path::new(p).exists()),
-            jobs,
+            jobs:Default::default(),
+            target:(target,message),
             wants: None,
-        };
-        fresh.refresh(); // ilk açılışta beklenmesin
-        fresh
+        }
     }
 
     pub fn open(&mut self) {
@@ -388,7 +394,7 @@ impl Places {
 
     fn refresh(&mut self) {
         (self.asked, self.waiting) = (Some(Instant::now()), true);
-        let _ = self.jobs.send(match &self.folder {
+        let _ = self.jobs().send(match &self.folder {
             Some(f) => Job::Folder(f.clone()),
             None => Job::Home(self.pins.clone()),
         });
@@ -457,7 +463,7 @@ impl Places {
         self.by_hand = false;
         self.scroll.jump(0.0);
         if !self.query.trim().is_empty() {
-            let _ = self.jobs.send(Job::Search(self.turn, self.query.clone(), self.folder.clone()));
+            let _ = self.jobs().send(Job::Search(self.turn, self.query.clone(), self.folder.clone()));
         }
         self.arrange();
     }
@@ -1060,4 +1066,11 @@ mod tests {
         assert_eq!(under("E:\\ORNEKİM\\x\\y", &pins), "E:\\ORNEKİM\\x\\y");
         assert_eq!(under("C:\\şü", &pins), "C:\\şü");
     }
+}
+
+#[test]
+fn worker_is_lazy(){
+    let panel=Places::new(HWND::default(),0);
+    assert!(panel.jobs.get().is_none());
+    assert!(std::ptr::eq(panel.jobs(),panel.jobs()));
 }

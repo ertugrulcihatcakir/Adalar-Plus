@@ -65,7 +65,7 @@ impl Dock {
         Dock {
             items,
             mouse: Spring::new(0.0, 1400.0, 0.0),
-            hover: Spring::new(0.0, 320.0, 0.12),
+            hover: Spring::new(0.0, 390.0, 0.045),
             label: Spring::new(0.0, 420.0, 0.0),
             label_text: String::new(),
             label_layout: None,
@@ -92,7 +92,7 @@ impl Dock {
     }
 
     fn warp(&self, x: f32) -> f32 {
-        warp(x, self.mouse.x, self.hover.x * self.grow * 0.20)
+        warp(x, self.mouse.x, self.hover.x.clamp(0.,1.) * self.grow * 0.70)
     }
 
     // ---- Sürükleyerek sıralama ----
@@ -198,6 +198,9 @@ impl Dock {
     }
 
     /// Öndeki pencerenin uygulamasını işaretler.
+    pub fn active_name(&self)->&str{
+        self.items.iter().find(|i|i.active.to>0.).map_or("Masaüstü",|i|i.name.as_str())
+    }
     pub fn focus(&mut self) -> bool {
         let front = unsafe { GetForegroundWindow() };
         let mut changed = false;
@@ -389,8 +392,14 @@ impl Dock {
         moving
     }
 
+    pub fn expansion(&self) -> f32 {
+        (self.icon * self.grow * EXTRA * 0.70).min(18.)
+    }
+
     /// Orijin: gövdenin orta-altı.
     pub fn paint(&mut self, g: &Gfx, height: f32) {
+        let pad = (height - self.icon) / 2.0;
+        let height = height + self.expansion() * self.hover.x.clamp(0.,1.);
         let (a, b) = self.body();
         g.island(rect(a, -height, b - a, height), 0.0);
         // Gözle görülmez ama tıklanır: fare ekranın en altındayken de simgeye basılsın.
@@ -404,7 +413,6 @@ impl Dock {
 
         let h = self.hover.x;
         let hovered = self.over.filter(|i| *i < self.items.len());
-        let pad = (height - self.icon) / 2.0;
         let on = h.clamp(0.0, 1.0);
         if on > 0.01 {
             // Yay uçlarda hedefi aşsa da vurgu gövdenin içinde kalır.
@@ -415,11 +423,19 @@ impl Dock {
             let left = ((x0 + x1 - width) / 2.0).clamp(a + 4.0, (b - width - 4.0).max(a + 4.0));
             let r = rect(left, -height + 3.0, width, height - 6.0);
             let radius = (island_radius(height) - 3.0).max(0.0).min(width / 2.0);
-            g.fill(r, radius, pal().raised.alpha(0.96 * on));
+            let liquid=pal().style==LIQUID;
+            g.fill(r, radius, pal().raised.alpha(if liquid{0.40*on}else{0.96*on}));
+            if liquid {
+                let t=((self.mouse.x-self.plate.x)/self.cell).clamp(-0.5,0.5);
+                g.glass.glint(g,r,radius,t,on);
+            }
+            let press = self.push.x.clamp(0., 1.);
+            g.fill(r, radius, pal().accent.alpha(on * (0.10 + 0.18 * press)));
             g.outline(r, radius, 1.0, pal().edge.alpha(on));
         }
         let mut left = -self.total() / 2.0;
         let mut label_x = self.label_x;
+        let (mut weight, mut focus, mut peak) = (0.0f32, 0.0f32, 0.0f32);
         let mut order: Vec<(usize, f32)> = vec![];
         for (n, item) in self.items.iter().enumerate() {
             order.push((n, left));
@@ -442,7 +458,10 @@ impl Dock {
             }
             let size = self.icon * (x1 - x0) / self.cell * (1.0 + 0.12 * up) * if hovered == Some(n) { 1.0 - 0.10 * self.push.x } else { 1.0 };
             let size = if held(n) { size } else { size.min(height - 10.0) };
-            let bottom = -(height - size) / 2.0 - item.hop.y - 1.0 - 6.0 * up;
+            let distance = (center - self.warp(self.plate.x)).abs() / (1.65 * self.cell);
+            let wave = (1.0 - distance * distance).max(0.).powi(2) * on * self.grow.clamp(0.,1.);
+            let rise = (2.4 * wave * (1.0 - self.push.x)).clamp(0., ((height-size)*0.5-3.).max(0.));
+            let bottom = -pad - 1.0 - item.hop.y - 6.0 * up - rise;
             let r = rect(center - size / 2.0, bottom - size, size, size);
             match &item.icon {
                 _ if n == 0 => start_logo(g, center, bottom - size / 2.0, size),
@@ -450,10 +469,22 @@ impl Dock {
                 None => g.fill(r, size * 0.25, pal().text.alpha(0.25 * p.min(1.0))),
             }
             if item.open.x > 0.02 {
+                let w = item.active.x.clamp(0.,1.) * p.min(1.) * item.open.x.min(1.);
+                weight += w;
+                focus += center * w;
+                peak = peak.max(w);
                 self.dots(g, item, center, p.min(1.0), -pad / 2.0 - 2.2);
             }
         }
 
+        // Odağı değişen iki uygulama arasında tek çizgi kayar.
+        if weight > 0.01 {
+            let w = 5. + 11. * weight.min(1.) + 15. * (weight - peak).min(0.5);
+            let x = (focus / weight).clamp(a + w/2. + 5., (b - w/2. - 5.).max(a + w/2. + 5.));
+            let y = -pad/2. - 2.2;
+            g.fill(rect(x-w/2.-2.,y-1.5,w+4.,6.5),3.25,pal().accent.alpha(0.16*weight.min(1.)));
+            g.fill(rect(x-w/2.,y,w,3.5),1.75,pal().accent.alpha(weight.min(1.)));
+        }
         self.label_x = label_x;
         if self.label.x > 0.01 {
             if let Some((layout, w)) = &self.label_layout {
@@ -473,7 +504,8 @@ impl Dock {
         let color = color.alpha(alpha * if item.calling { 1.0 } else { 0.45 + 0.5 * active } * item.open.x.clamp(0.0, 1.0));
         let count = item.open.x.max(1.0);
         let spread = (count - 1.0) * 7.0 * (1.0 - active);
-        let width = 4.0 + 12.0 * active;
+        let width = 4.0;
+        let color = color.alpha(1.0-active);
         for i in 0..count.ceil() as i32 {
             let t = if count > 1.0 { i as f32 / (count - 1.0) - 0.5 } else { 0.0 };
             g.fill(rect(center + t.min(0.5) * spread - width / 2.0, y, width, 3.5), 2.0, color);

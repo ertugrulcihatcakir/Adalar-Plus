@@ -15,8 +15,8 @@ const f=document.getElementById('f'),l=document.getElementById('l');let sira=Pro
 f.onchange=()=>{for(const d of f.files)ekle(d);f.value=''};
 function ekle(d){const li=document.createElement('li'),k=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span'),p=document.createElement('progress');
 a.textContent=d.name;b.textContent='Sırada';p.max=1;p.value=0;k.append(a,b);li.append(k,p);l.prepend(li);
-sira=sira.then(()=>new Promise(son=>{const x=new XMLHttpRequest();x.open('POST','yukle?ad='+encodeURIComponent(d.name));
+sira=sira.then(()=>new Promise(son=>{const x=new XMLHttpRequest();x.open('POST','yukle?ad='+encodeURIComponent(d.name));x.setRequestHeader('X-Adalar-Upload','1');
 x.upload.onprogress=e=>{p.value=e.loaded/(e.total||1);b.textContent='%'+Math.round(p.value*100)};
-x.onload=()=>{const ok=x.status==200;b.textContent=ok?'Gitti ✓':x.status==507?'Diskte yer yok':'Olmadı';if(ok)p.remove();son()};
+x.onload=()=>{const ok=x.status==200;b.textContent=ok?'Gitti ✓':x.status==507?'Diskte yer yok':x.status==415?'Bu dosya türüne izin verilmiyor':x.status==422?'Klasör Windows güvenlik işaretini desteklemiyor':x.status==409?'Aktarım sürüyor, tekrar dene':x.status==403?'Karekodu yeniden okut':'Aktarılamadı';if(ok)p.remove();son()};
 x.onerror=()=>{b.textContent='Bağlantı yok';son()};b.textContent='%0';x.send(d)}))}
 </script></body></html>

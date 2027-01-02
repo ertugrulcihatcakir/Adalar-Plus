@@ -25,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 #[derive(Default, Clone)]
 struct State {
     run: u32,
+    fingerprint:String,
     address: String,
     name: String, // şu an gelen
     part: f32,
@@ -35,11 +36,16 @@ struct State {
 }
 
 static STATE: Mutex<State> =
-    Mutex::new(State { run: 0, address: String::new(), name: String::new(), part: 0.0, busy: false, fresh: vec![], count: 0, failed: String::new() });
+    Mutex::new(State { run: 0, fingerprint:String::new(), address: String::new(), name: String::new(), part: 0.0, busy: false, fresh: vec![], count: 0, failed: String::new() });
 static RUNS: AtomicU32 = AtomicU32::new(0);
 
 const WIDTH: f32 = 312.0;
 const CODE: f32 = 234.0;
+
+pub fn progress()->Option<u8>{
+    let s=STATE.lock().ok()?;
+    s.busy.then(||(s.part*100.).round().clamp(0.,100.) as u8)
+}
 
 pub struct Phone {
     pub folder:String,
@@ -72,11 +78,11 @@ impl Phone {
         }
     }
 
-    /// Pencere kapandıktan iki dakika sonra kapı da kapanır; süren aktarım beklenir.
+    /// Pencere kapanınca boşta kalan bağlantıyı kısa sürede sonlandır.
     pub fn rest(&mut self, shown: bool) {
         if shown || STATE.lock().unwrap().busy {
             self.seen = Instant::now();
-        } else if self.door.is_some() && self.seen.elapsed().as_secs() > 120 {
+        } else if self.door.is_some() && self.seen.elapsed().as_secs() >= 15 {
             self.stop();
         }
     }
@@ -156,9 +162,13 @@ impl View for Phone {
             g.fill(bar, 2.5, p.text.alpha(0.12));
             g.fill(rect(bar.left, bar.top, (bar.right - bar.left) * s.part.clamp(0.02, 1.0), 5.0), 2.5, p.accent);
         } else {
-            line(311.0, "Telefon aynı Wi-Fi'de olmalı.", p.faint);
+            line(311.0, "HTTPS · SHA-256 değerini doğrula", p.faint);
         }
-        line(340.0, "Pencere kapanınca 2 dakika daha açık kalır.", p.faint);
+        if s.fingerprint.len()==64 && s.fingerprint.is_ascii(){
+            for (i,part) in s.fingerprint.as_bytes().chunks(32).enumerate(){
+                g.text(std::str::from_utf8(part).unwrap_or(""),&g.tiny,rect(6.,332.+i as f32*15.,w-12.,15.),p.faint);
+            }
+        }
         if !send {
             g.fill(rect(16.,366.,WIDTH-32.,34.),10.,p.text.alpha(0.08));
             g.text(&self.folder,&g.label,rect(26.,366.,185.,34.),p.text);
@@ -199,6 +209,7 @@ fn start(target: HWND, message: u32, send: &[String]) -> Option<ChildStdin> {
         for line in BufReader::new(out).lines().map_while(std::result::Result::ok) {
             let Some((what, rest)) = line.split_once(' ') else { continue };
             tell(&mut |s| match what {
+                "f"=>s.fingerprint=rest.into(),
                 "a" => s.address = rest.into(),
                 "b" => (s.name, s.part, s.busy) = (rest.into(), 0.0, true),
                 "p" => s.part = rest.parse().unwrap_or(0.0),
@@ -258,6 +269,15 @@ fn own_address() -> Option<Ipv4Addr> {
 }
 
 /// `--telefon`: sınamada ADA_DENEME varsa yalnız bu bilgisayardan erişilir.
+type Secure=rustls::StreamOwned<rustls::ServerConnection,TcpStream>;
+fn config(ip:Ipv4Addr)->Option<(std::sync::Arc<rustls::ServerConfig>,String,rustls::pki_types::CertificateDer<'static>)>{
+    let pair=rcgen::generate_simple_self_signed(vec![ip.to_string()]).ok()?;
+    let der=pair.cert.der().clone();
+    let fingerprint=ring::digest::digest(&ring::digest::SHA256,der.as_ref()).as_ref().iter().map(|v|format!("{v:02X}")).collect();
+    let key=rustls::pki_types::PrivatePkcs8KeyDer::from(pair.signing_key.serialize_der());
+    let server=rustls::ServerConfig::builder_with_provider(rustls::crypto::ring::default_provider().into()).with_safe_default_protocol_versions().ok()?.with_no_client_auth().with_single_cert(vec![der.clone()],key.into()).ok()?;
+    Some((std::sync::Arc::new(server),fingerprint,der))
+}
 pub fn serve() {
     let test = std::env::var_os("ADA_DENEME").is_some();
     let mut send = vec![];
@@ -279,7 +299,9 @@ pub fn serve() {
     let Ok(door) = TcpListener::bind((own, 0)) else { return say("x", "Bağlantı açılamadı.") };
     let Ok(port) = door.local_addr().map(|a| a.port()) else { return };
     let key: String = random.iter().map(|b| format!("{b:02x}")).collect();
-    say("a", &format!("http://{own}:{port}/{key}/"));
+    let Some((tls,fp,_))=config(own) else{return say("x","TLS başlatılamadı")};
+    say("f",&fp);
+    say("a", &format!("https://{own}:{port}/{key}/"));
     for guest in door.incoming().flatten() {
         let near = guest.peer_addr().is_ok_and(|a| matches!(a.ip(), IpAddr::V4(a) if a.is_private() || (test && a.is_loopback())));
         if !near || GUESTS.load(Relaxed) >= 8 {
@@ -287,14 +309,23 @@ pub fn serve() {
         }
         GUESTS.fetch_add(1, Relaxed);
         let key = key.clone();
+        struct Guest;
+        impl Drop for Guest { fn drop(&mut self){ GUESTS.fetch_sub(1,Relaxed); } }
+        let slot=Guest;
+        let tls=tls.clone();
         let _ = std::thread::Builder::new().stack_size(512 * 1024).spawn(move || {
-            let _ = answer(guest, &key, send);
-            GUESTS.fetch_sub(1, Relaxed);
+            let _slot=slot;
+            if let Ok(conn)=rustls::ServerConnection::new(tls){
+                let mut stream=Secure::new(conn,guest);
+                let _=answer(&mut stream,&key,send);
+                stream.conn.send_close_notify();
+                let _=stream.flush();
+            }
         });
     }
 }
 
-fn reply(s: &mut TcpStream, code: &str, body: &str) -> std::io::Result<()> {
+fn reply(s: &mut Secure, code: &str, body: &str) -> std::io::Result<()> {
     let head = format!(
         "HTTP/1.1 {code}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\
          Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n\
@@ -306,9 +337,45 @@ fn reply(s: &mut TcpStream, code: &str, body: &str) -> std::io::Result<()> {
     s.flush()
 }
 
-fn answer(mut s: TcpStream, key: &str, send: &[String]) -> std::io::Result<()> {
-    s.set_read_timeout(Some(Duration::from_secs(20)))?;
-    s.set_write_timeout(Some(Duration::from_secs(20)))?;
+// QR bağlantısındaki yerel sunucuyla aynı kaynaktan gelen tarayıcı istekleri.
+fn valid_headers(head:&str,host:&str,upload:bool)->bool{
+    let mut host_seen=false;
+    let mut origin_seen=false;
+    let mut length_seen=false;
+    let mut marker=false;
+    for line in head.split("\r\n").skip(1){
+        if line.is_empty(){break}
+        let Some((k,v))=line.split_once(':')else{return false};
+        if k.is_empty()||!k.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-')||v.contains(['\r','\n','\0']){return false}
+        let v=v.trim();
+        if k.eq_ignore_ascii_case("host"){
+            if host_seen||v!=host{return false}
+            host_seen=true;
+        }else if k.eq_ignore_ascii_case("origin"){
+            if origin_seen||v.strip_prefix("https://")!=Some(host){return false}
+            origin_seen=true;
+        }else if k.eq_ignore_ascii_case("content-length"){
+            if length_seen||v.is_empty()||!v.bytes().all(|c|c.is_ascii_digit()){return false}
+            length_seen=true;
+        }else if k.eq_ignore_ascii_case("transfer-encoding"){return false}
+        else if k.eq_ignore_ascii_case("x-adalar-upload"){
+            if marker||v!="1"{return false}
+            marker=true;
+        }
+    }
+    host_seen&&(!upload||(marker&&origin_seen))
+}
+
+fn allowed_name(name:&str)->bool{
+    let lower=name.to_ascii_lowercase();
+    let ext=lower.rsplit('.').next().unwrap_or("").trim();
+    !matches!(lower.as_str(),"desktop.ini"|"autorun.inf")&&
+    !matches!(ext,"exe"|"com"|"scr"|"bat"|"cmd"|"ps1"|"psm1"|"psd1"|"msi"|"msp"|"mst"|"msix"|"appx"|"appinstaller"|"vbs"|"vbe"|"js"|"jse"|"wsf"|"wsh"|"hta"|"lnk"|"url"|"scf"|"reg"|"dll"|"cpl"|"pif"|"chm"|"jar"|"sys"|"inf"|"msc"|"library-ms"|"search-ms"|"settingcontent-ms")
+}
+
+fn answer(mut s: &mut Secure, key: &str, send: &[String]) -> std::io::Result<()> {
+    s.sock.set_read_timeout(Some(Duration::from_secs(20)))?;
+    s.sock.set_write_timeout(Some(Duration::from_secs(20)))?;
     let begin = Instant::now();
     let mut got = vec![];
     let mut part = [0u8; 4096];
@@ -322,10 +389,14 @@ fn answer(mut s: TcpStream, key: &str, send: &[String]) -> std::io::Result<()> {
         }
         got.extend_from_slice(&part[..n]);
     };
-    let head = String::from_utf8_lossy(&got[..end]).into_owned();
+    if end>16_384||begin.elapsed()>Duration::from_secs(20){return reply(&mut s,"431 Request Header Fields Too Large","")}
+    let Ok(head)=std::str::from_utf8(&got[..end]) else{return reply(&mut s,"400 Bad Request","")};
     let mut first = head.lines().next().unwrap_or("").split(' ');
     let (how, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
     let Some(path) = path.strip_prefix('/').and_then(|p| p.strip_prefix(key)) else { return reply(&mut s, "404 Not Found", "") };
+    if !valid_headers(head,&s.sock.local_addr()?.to_string(),how=="POST"){
+        return reply(&mut s,"403 Forbidden","")
+    }
     match (how, path) {
         ("GET", "/") if send.is_empty() => reply(&mut s, "200 OK", PAGE),
         ("GET", "/") => reply(&mut s, "200 OK", &list_page(send)),
@@ -341,10 +412,13 @@ fn answer(mut s: TcpStream, key: &str, send: &[String]) -> std::io::Result<()> {
         ("POST", p) if send.is_empty() && p.starts_with("/yukle?ad=") => {
             let field = |n: &str| head.lines().find_map(|l| l.split_once(':').filter(|l| l.0.eq_ignore_ascii_case(n)).map(|l| l.1.trim()));
             let Some(length) = field("content-length").and_then(|l| l.parse::<u64>().ok()) else { return reply(&mut s, "411 Length Required", "") };
+            static UPLOAD:Mutex<()>=Mutex::new(());
+            let Ok(_slot)=UPLOAD.try_lock()else{return reply(&mut s,"409 Conflict","")};
+            let name = clean(&decode(&p["/yukle?ad=".len()..]));
+            if !allowed_name(&name){return reply(&mut s,"415 Unsupported Media Type","")}
             if field("expect").is_some() {
                 s.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
             }
-            let name = clean(&decode(&p["/yukle?ad=".len()..]));
             let code = match store(&mut s, &got[end..], length, &name) {
                 Ok(p) => {
                     say("o", &p);
@@ -416,11 +490,11 @@ fn span(range: &str, length: u64) -> Option<(u64, u64)> {
 }
 
 /// Dosyayı (ya da istenen parçasını; video oynatıcılar parça ister) yollar.
-fn give(s: &mut TcpStream, n: usize, path: &str, view: bool, range: Option<&str>) -> std::io::Result<()> {
+fn give(s: &mut Secure, n: usize, path: &str, view: bool, range: Option<&str>) -> std::io::Result<()> {
     static GONE: Mutex<Vec<usize>> = Mutex::new(Vec::new()); // sonuna kadar inenler
     let file = std::fs::File::open(path).and_then(|f| Ok((f.metadata()?.len(), f)));
     let Ok((length, mut file)) = file else { return reply(s, "404 Not Found", "") };
-    s.set_write_timeout(Some(Duration::from_secs(60)))?;
+    s.sock.set_write_timeout(Some(Duration::from_secs(60)))?;
     let part = range.and_then(|r| span(r, length));
     let (from, to) = part.map_or((0, length), |(a, b)| (a, b + 1));
     let name = name_of(path);
@@ -470,13 +544,13 @@ fn give(s: &mut TcpStream, n: usize, path: &str, view: bool, range: Option<&str>
     sent
 }
 
-fn store(s: &mut TcpStream, first: &[u8], length: u64, name: &str) -> std::result::Result<String, &'static str> {
+fn store(s: &mut Secure, first: &[u8], length: u64, name: &str) -> std::result::Result<String, &'static str> {
     const BROKEN: &str = "500 Internal Server Error";
     let folder = PathBuf::from(custom_folder().or_else(crate::files::folder).ok_or(BROKEN)?);
     store_in(folder,s,first,length,name)
 }
 
-fn store_in(folder: PathBuf,s:&mut TcpStream,first:&[u8],length:u64,name:&str)->std::result::Result<String,&'static str>{
+fn store_in(folder: PathBuf,s:&mut impl Read,first:&[u8],length:u64,name:&str)->std::result::Result<String,&'static str>{
     const BROKEN: &str = "500 Internal Server Error";
     if !folder.is_absolute() || !folder.is_dir(){return Err(BROKEN)}
     let mut free = 0u64;
@@ -484,17 +558,23 @@ fn store_in(folder: PathBuf,s:&mut TcpStream,first:&[u8],length:u64,name:&str)->
     if asked.is_err() || length.saturating_add(500 << 20) > free {
         return Err("507 Insufficient Storage"); // diski ağzına kadar doldurma
     }
-    static TURN: AtomicU32 = AtomicU32::new(0);
-    let half = folder.join(format!("~ada-{}-{}.yarim", std::process::id(), TURN.fetch_add(1, Relaxed)));
-    HALVES.lock().unwrap().push(half.clone());
+    if !allowed_name(name) || name!=clean(name) {return Err("415 Unsupported Media Type")}
+    // Önceden var olan hiçbir yolu temizleme listesine alma.
+    let (half,mut f)={
+        let mut active=HALVES.lock().unwrap();
+        let result=crate::security::reserve(&folder,"yarim").map_err(|_|BROKEN)?;
+        active.push(result.0.clone());
+        result
+    };
     say("b", &format!("{name}  ({})", size_text((length / 1024).max(1).min(u32::MAX as u64) as u32)));
     let mut write = || -> std::io::Result<bool> {
-        let mut f = std::fs::File::create_new(&half)?;
+        let started=Instant::now();
         let mut done = first.len().min(length as usize) as u64;
         f.write_all(&first[..done as usize])?;
         let mut part = vec![0u8; 256 * 1024];
         let mut told = Instant::now();
         while done < length {
+            if started.elapsed()>Duration::from_secs(60*60*2){return Ok(false)}
             let room = part.len().min((length - done) as usize);
             let n = s.read(&mut part[..room])?;
             if n == 0 {
@@ -509,15 +589,20 @@ fn store_in(folder: PathBuf,s:&mut TcpStream,first:&[u8],length:u64,name:&str)->
         }
         Ok(true)
     };
+    let complete=matches!(write(), Ok(true));
+    drop(f);
     let mut kept = None;
-    if matches!(write(), Ok(true)) {
+    // İşaretlenmemiş dosyayı son adıyla görünür yapma.
+    let mut zone=half.as_os_str().to_owned();
+    zone.push(":Zone.Identifier");
+    let marked=complete&&std::fs::write(&zone,"[ZoneTransfer]\r\nZoneId=3\r\n").is_ok();
+    if marked {
         let (stem, end) = name.rsplit_once('.').map_or((name, String::new()), |(s, e)| (s, format!(".{e}")));
         for n in 1..1000 {
             let to = folder.join(if n == 1 { name.to_string() } else { format!("{stem} ({n}){end}") });
             // Var olanın üstüne yazmaz
             if unsafe { MoveFileExW(&HSTRING::from(half.as_path()), &HSTRING::from(to.as_path()), MOVE_FILE_FLAGS(0)) }.is_ok() {
-                // İnternetten inmiş gibi işaretle: Windows program ve makrolarda uyarsın
-                let _ = std::fs::write(format!("{}:Zone.Identifier", to.display()), "[ZoneTransfer]\r\nZoneId=3\r\n");
+
                 kept = Some(to.to_string_lossy().into_owned());
                 break;
             }
@@ -530,7 +615,7 @@ fn store_in(folder: PathBuf,s:&mut TcpStream,first:&[u8],length:u64,name:&str)->
         let _ = std::fs::remove_file(&half);
     }
     HALVES.lock().unwrap().retain(|p| *p != half);
-    kept.ok_or(BROKEN)
+    kept.ok_or(if complete&&!marked{"422 Unprocessable Content"}else{BROKEN})
 }
 
 fn decode(s: &str) -> String {
@@ -552,8 +637,10 @@ fn clean(name: &str) -> String {
     let kept: String = name.chars().filter(|c| !c.is_control() && !turns(*c) && !"<>:\"|?*".contains(*c)).collect();
     let kept = kept.trim().trim_end_matches(['.', ' ']);
     let (stem, end) = kept.rsplit_once('.').unwrap_or((kept, ""));
-    let stem: String = stem.chars().take(120).collect();
+    let stem: String = stem.chars().take(100).collect();
+    let stem=stem.trim_end_matches([' ','.']).to_owned();
     let end: String = end.chars().take(12).collect();
+    let end=end.trim_end_matches([' ','.']);
     let device = stem.split('.').next().unwrap_or("").trim().to_uppercase();
     let numbered = |p: &str| device.strip_prefix(p).is_some_and(|n| n.chars().count() == 1);
     let stem = match () {
@@ -626,7 +713,7 @@ fn pick_directory() -> Result<String> {
     unsafe {
         let dialog:IFileOpenDialog=CoCreateInstance(&FileOpenDialog,None,CLSCTX_INPROC_SERVER)?;
         dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT)?;
-        dialog.SetTitle(w!("TAMGA · Telefondan gelen dosyaların klasörünü seç"))?;
+        dialog.SetTitle(w!("Adalar · Telefondan gelen dosyaların klasörünü seç"))?;
         dialog.Show(None)?;
         let path=dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
         let value=path.to_string();
@@ -657,8 +744,51 @@ pub fn choose(target:HWND,message:u32){
 }
 
 #[test]
+fn local_https(){
+    let (tls,_,cert)=config(Ipv4Addr::LOCALHOST).unwrap();
+    let listener=TcpListener::bind("127.0.0.1:0").unwrap();
+    let host=listener.local_addr().unwrap();
+    let thread=std::thread::spawn(move||{
+        let (socket,_)=listener.accept().unwrap();
+        let mut s=Secure::new(rustls::ServerConnection::new(tls).unwrap(),socket);
+        answer(&mut s,"test",&[]).unwrap();
+        s.conn.send_close_notify();
+        s.flush().unwrap();
+    });
+    let mut roots=rustls::RootCertStore::empty();
+    roots.add(cert).unwrap();
+    let client=rustls::ClientConfig::builder_with_provider(rustls::crypto::ring::default_provider().into()).with_safe_default_protocol_versions().unwrap().with_root_certificates(roots).with_no_client_auth();
+    let conn=rustls::ClientConnection::new(client.into(),host.ip().into()).unwrap();
+    let mut peer=rustls::StreamOwned::new(conn,TcpStream::connect(host).unwrap());
+    write!(peer,"GET /test/ HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+    let mut out=String::new();
+    peer.read_to_string(&mut out).unwrap();
+    thread.join().unwrap();
+    assert!(out.starts_with("HTTP/1.1 200")&&out.contains("X-Adalar-Upload"));
+}
+#[test]
+fn transfer_policy() {
+    assert_eq!(config(Ipv4Addr::LOCALHOST).unwrap().1.len(),64);
+    let host = "192.168.1.3:5000";
+    let base = format!("POST / HTTP/1.1\r\nHost: {host}\r\nOrigin: https://{host}\r\nContent-Length: 3\r\n");
+    let post = format!("{base}X-Adalar-Upload: 1\r\n");
+    assert!(valid_headers(&post, host, true));
+    assert!(valid_headers(&format!("GET / HTTP/1.1\r\nHost: {host}\r\n"), host, false));
+    assert!(!valid_headers(&base,host,true));
+    assert!(!valid_headers(&post,"localhost",true));
+    assert!(!valid_headers(&post.replace("https://","https://other."),host,true));
+    for extra in ["Host: localhost","Content-Length: 3","Transfer-Encoding: chunked"] {
+        assert!(!valid_headers(&format!("{post}{extra}\r\n"), host, true));
+    }
+    assert!(PAGE.contains("setRequestHeader('X-Adalar-Upload','1')"));
+    assert!(allowed_name("Çiçek.jpg"));
+    for name in ["desktop.INI","a.LNK","a.txt.EXE","a.ps1"] {
+        assert!(!allowed_name(name));
+    }
+}
+#[test]
 fn phone_custom_store(){
-    let dir=std::env::temp_dir().join(format!("tamga-telefon-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let dir=std::env::temp_dir().join(format!("adalar-telefon-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     let listener=TcpListener::bind("127.0.0.1:0").unwrap();
     let mut socket=TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     assert!(store_in(dir.clone(),&mut socket,b"abc",3,"ç.txt").is_err());
@@ -667,7 +797,11 @@ fn phone_custom_store(){
         let saved=store_in(dir.clone(),&mut socket,data,3,"ç.txt").unwrap();
         assert_eq!(PathBuf::from(saved),dir.join(name));
         assert_eq!(std::fs::read(dir.join(name)).unwrap(),data);
+        let zone=dir.join(format!("{name}:Zone.Identifier"));
+        assert!(std::fs::read_to_string(zone).unwrap().contains("ZoneId=3"));
     }
+    drop(listener.accept().unwrap());
+    assert!(store_in(dir.clone(),&mut socket,b"",3,"eksik.txt").is_err());
     for name in ["ç.txt","ç (2).txt"] {std::fs::remove_file(dir.join(name)).unwrap();}
     std::fs::remove_dir(dir).unwrap();
 }

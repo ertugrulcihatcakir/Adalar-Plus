@@ -560,8 +560,11 @@ fn home() -> Option<PathBuf> {
 }
 
 /// Dizinleri açar, eksik ya da eskiyse arka planda taratır.
-pub fn start() {
-    let _ = std::thread::Builder::new().stack_size(256 * 1024).spawn(|| {
+// Called from the search workers, never the window thread.
+fn ensure_index() {
+    static READY:std::sync::Once=std::sync::Once::new();
+    READY.call_once(|| {
+        if !VOLUMES.read().unwrap().is_empty(){return}
         let Some(home) = home() else { return };
         let file = |c: char| home.join(format!("dizin-{c}.bin"));
         let letters = drives();
@@ -572,6 +575,8 @@ pub fn start() {
             }
             all.iter().filter(|v| v.map.is_none()).map(|v| v.letter).collect()
         };
+        let _ = std::thread::Builder::new().stack_size(256 * 1024).spawn(move || {
+        let file = |c: char| home.join(format!("dizin-{c}.bin"));
         let (tx, rx) = channel();
         for c in letters.iter().copied() {
             let tx = tx.clone();
@@ -589,6 +594,7 @@ pub fn start() {
             scan_drive(c, &file(c), true);
             std::thread::sleep(Duration::from_secs(600));
         }
+        });
     });
 }
 
@@ -713,6 +719,7 @@ pub struct Answer {
 
 /// `here`: Dosya Gezgini'nde açık klasör. `midnight`: bugünün başı.
 pub fn search(text: &str, kind: usize, here: Option<&str>, midnight: u32) -> Answer {
+    ensure_index();
     let w = Wanted::new(text, kind, midnight);
     let mut answer = Answer { ready: true, ..Default::default() };
     if w.empty() {
@@ -798,6 +805,7 @@ fn walk(folder: &str, w: &Wanted, today: u32) -> Vec<Hit> {
 
 /// İlk harfte beklememek için dizini diskten belleğe getirir.
 pub fn warm() {
+    ensure_index();
     for v in VOLUMES.read().unwrap().iter() {
         if let Some(m) = &v.map {
             std::hint::black_box(m.low().iter().step_by(4096).fold(0u8, |a, b| a ^ b));

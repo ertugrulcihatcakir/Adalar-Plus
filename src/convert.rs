@@ -244,8 +244,7 @@ impl Draft {
         let own = Path::new(source).parent().map(Path::to_path_buf);
         let other = crate::files::folder().map(PathBuf::from);
         for dir in own.into_iter().chain(other) {
-            let temp = dir.join(format!("~ada-{}.{end}", std::process::id()));
-            if std::fs::File::create(&temp).is_ok() {
+            if let Ok((temp, _)) = crate::security::reserve(&dir,end) {
                 say("g", &temp.to_string_lossy());
                 return Ok(Draft { temp, want: dir.join(format!("{stem}.{end}")) });
             }
@@ -299,11 +298,11 @@ fn one(id: &str, source: &str, part: &dyn Fn(f32)) -> Done<String> {
             d.keep()
         }
         "webp" => {
-            let middle = std::env::temp_dir().join(format!("ada-{}.png", std::process::id()));
+            let scratch=crate::security::Scratch::new("png").map_err(|_|"ara dosya açılamadı")?;
+            let middle=&scratch.0;
             image::save(source, &middle, true, None, 1.0).map_err(bad)?;
             let d = Draft::new(source, &stem, "webp")?;
             let made = film(&middle.to_string_lossy(), &["-c:v", "libwebp", "-quality", "85"], &d.temp, part);
-            let _ = std::fs::remove_file(&middle);
             made?;
             d.keep()
         }
@@ -385,8 +384,10 @@ fn film(source: &str, args: &[&str], out: &Path, part: &dyn Fn(f32)) -> Done<()>
 }
 
 fn script(text: &str, source: &str, out: &Path, wait: u64) -> Done<()> {
-    let mut run = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", text])
+    let dir=crate::security::system_dir().ok_or("Windows sistem klasörü bulunamadı")?;
+    let mut run = Command::new(dir.join(r"WindowsPowerShell\v1.0\powershell.exe"))
+        .current_dir(&dir)
+        .args(["-NoProfile", "-NonInteractive", "-Command", text])
         .env("SRC", source)
         .env("OUT", out)
         .creation_flags(HIDDEN)
@@ -447,7 +448,11 @@ fn zip(files: &[String]) -> Done<String> {
         function Add($f,$n){[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z,$f,$n.Replace('\\','/'),'Optimal')}\
         try{foreach($p in $env:SRC.Split('|')){$i=Get-Item -LiteralPath $p -Force;$n=$i.Name;$k=2;\
         while($seen[$n]){$n=$i.BaseName+' ('+$k+')'+$i.Extension;$k++};$seen[$n]=1;\
-        if($i.PSIsContainer){$r=$i.FullName.TrimEnd('\\');foreach($f in [IO.Directory]::EnumerateFiles($r,'*','AllDirectories')){Add $f ($n+$f.Substring($r.Length))}}\
+        if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Bağlantı arşivlenemez'};\
+        if($i.PSIsContainer){$r=$i.FullName.TrimEnd('\\');$dirs=New-Object System.Collections.Stack;$dirs.Push($i.FullName);\
+        while($dirs.Count){$dir=$dirs.Pop();foreach($f in [IO.Directory]::EnumerateFileSystemEntries($dir)){\
+        $attr=[IO.File]::GetAttributes($f);if(($attr -band [IO.FileAttributes]::ReparsePoint) -or ($f -eq $env:OUT)){continue};\
+        if($attr -band [IO.FileAttributes]::Directory){$dirs.Push($f)}else{Add $f ($n+$f.Substring($r.Length))}}}}\
         else{Add $i.FullName $n}}}finally{$z.Dispose()}";
     script(text, &all, &d.temp, 3600)?;
     d.keep()
@@ -457,13 +462,13 @@ fn zip(files: &[String]) -> Done<String> {
 fn one_pdf(files: &[String]) -> Done<String> {
     let stem = Path::new(&files[0]).file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let d = Draft::new(&files[0], &stem, "pdf")?;
-    let middle = std::env::temp_dir().join(format!("ada-{}.jpg", std::process::id()));
+    let scratch=crate::security::Scratch::new("jpg").map_err(|_|"ara dosya açılamadı")?;
+    let middle=&scratch.0;
     let mut pages = vec![];
     for (n, f) in files.iter().enumerate() {
         say("p", &format!("{:.3}", n as f32 / files.len() as f32));
         let made = image::save(f, &middle, false, Some(3508), 0.88);
         let read = made.ok().and_then(|s| Some((std::fs::read(&middle).ok()?, s)));
-        let _ = std::fs::remove_file(&middle);
         let (b, (w, h)) = read.ok_or_else(|| format!("{}: okunamadı", f.rsplit('\\').next().unwrap_or(f)))?;
         pages.push((b, w, h));
     }

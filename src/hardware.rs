@@ -481,3 +481,73 @@ mod tests {
         }
     }
 }
+
+#[derive(Default)]
+struct Usage {
+    previous: Option<(u64,u64)>,
+    at: Option<std::time::Instant>,
+    label: String,
+}
+thread_local! {static USAGE: std::cell::RefCell<Usage> = Default::default();}
+
+fn process_sample(h: HANDLE) -> Option<(u64,u64)> {
+    use windows::Win32::System::{ProcessStatus::*,Threading::GetProcessTimes};
+    let mut mem=PROCESS_MEMORY_COUNTERS::default();
+    let cb=size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    mem.cb=cb;
+    let [mut created,mut exit,mut kernel,mut user]=[FILETIME::default();4];
+    unsafe {
+        K32GetProcessMemoryInfo(h,&mut mem,cb).ok().ok()?;
+        GetProcessTimes(h,&mut created,&mut exit,&mut kernel,&mut user).ok()?;
+    }
+    let ticks=|t:FILETIME| ((t.dwHighDateTime as u64)<<32)|t.dwLowDateTime as u64;
+    Some((mem.WorkingSetSize as u64,ticks(kernel)+ticks(user)))
+}
+fn usage_snapshot()->Option<(u64,u64,u64)> {
+    use std::os::windows::io::AsRawHandle;
+    let (mut bytes,mut ticks)=process_sample(unsafe{windows::Win32::System::Threading::GetCurrentProcess()})?;
+    if let Some(child)=crate::bar::GUARD.get(){
+        let (b,t)=process_sample(HANDLE(child.as_raw_handle()))?;
+        bytes+=b;
+        ticks+=t;
+    }
+    Some((bytes,ticks,times()?.1))
+}
+fn share(old:(u64,u64),new:(u64,u64))->Option<f64>{
+    let elapsed=new.1.checked_sub(old.1)?;
+    if elapsed==0{return None}
+    Some((100.*new.0.checked_sub(old.0)? as f64/elapsed as f64).min(100.))
+}
+pub fn reset_usage(){
+    USAGE.with_borrow_mut(|s|if s.at.is_some(){*s=Usage::default()});
+}
+pub fn sample_usage()->bool{
+    USAGE.with_borrow_mut(|s|{
+        if s.at.is_some_and(|t|t.elapsed().as_millis()<950){return false}
+        s.at=Some(std::time::Instant::now());
+        let Some((bytes,used,total))=usage_snapshot() else{
+            s.previous=None;
+            s.label="ADALAR · Ölçüm alınamadı".into();
+            return true
+        };
+        let cpu=s.previous.replace((used,total)).and_then(|old|share(old,(used,total)))
+            .map(|n|format!("%{n:.2}")).unwrap_or_else(||"…".into());
+        s.label=format!("ADALAR · RAM {:.1} MiB   ·   CPU {cpu}",bytes as f64/1048576.);
+        true
+    })
+}
+pub fn usage_label()->String{
+    sample_usage();
+    USAGE.with_borrow(|s|s.label.clone())
+}
+#[test]
+fn app_usage(){
+    assert_eq!(share((2,10),(12,110)),Some(10.));
+    assert_eq!(share((2,10),(2,10)),None);
+    assert_eq!(share((2,10),(1,110)),None);
+    assert!(usage_snapshot().unwrap().0>0);
+    assert!(usage_label().contains("MiB"));
+    assert!(!sample_usage());
+    reset_usage();
+    assert!(sample_usage());
+}

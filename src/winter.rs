@@ -71,8 +71,24 @@ impl Sprite {
         }
     }
 }
+#[path = "widgets.rs"]
+mod widgets;
+pub use widgets::{Board, Widget};
 const MAX_FLAKES: usize = 72;
+#[derive(Default)]
+struct PetMotion{
+    location:Option<(f32,f32)>,
+    last:Option<Instant>,
+    left:bool,
+    ledge:Option<RECT>,
+    weather:i64,
+    temp:f64,
+}
+fn bedtime(hour:u16,idle:u32)->bool{
+    idle>=60000 || (!(7..22).contains(&hour)&&idle>=12000)
+}
 struct Layer {
+    motion:PetMotion,
     clock: FrameClock,
     next_pet: Instant,
     size: (i32, i32),
@@ -129,7 +145,19 @@ fn pet_period() -> Duration {
     })
 }
 
+fn idle_delay(ms:u32,base:Duration)->Duration{
+    if ms>=120_000{base.max(Duration::from_millis(200))}
+    else if ms>=30_000{base.max(Duration::from_millis(66))}
+    else{base}
+}
+fn idle_ms()->u32{
+    use windows::Win32::{UI::Input::KeyboardAndMouse::{GetLastInputInfo,LASTINPUTINFO},System::SystemInformation::GetTickCount};
+    let mut info=LASTINPUTINFO{cbSize:size_of::<LASTINPUTINFO>() as u32,dwTime:0};
+    unsafe{if GetLastInputInfo(&mut info).as_bool(){GetTickCount().wrapping_sub(info.dwTime)}else{0}}
+}
+pub fn pet_scale(n:u8)->f32{[0.75,1.,1.35][n.min(2) as usize]}
 struct FrameClock {
+    idle:u32,
     handle: Option<HANDLE>,
     next: Instant,
     interval: Duration,
@@ -153,6 +181,7 @@ impl FrameClock {
         Self {
             handle,
             next: Instant::now(),
+            idle:0,
             interval,
         }
     }
@@ -161,9 +190,10 @@ impl FrameClock {
         if now < self.next {
             return false;
         }
-        self.next += self.interval;
+        let delay=idle_delay(self.idle,self.interval);
+        self.next += delay;
         if self.next <= now {
-            self.next = now + self.interval;
+            self.next = now + delay;
         }
         true
     }
@@ -204,6 +234,7 @@ impl Drop for FrameClock {
     }
 }
 
+#[cfg(test)]
 fn walk(t: f32) -> (f32, bool) {
     let phase = (t / 32.).rem_euclid(2.);
     (1. - (1. - phase).abs(), phase > 1.)
@@ -276,7 +307,23 @@ impl Scene {
             self.layer = None;
             return;
         }
+        let scale=pet_scale(look.pet_size);
+        let pw=(80.*scale).ceil() as i32;
+        let ph=(66.*scale).ceil() as i32;
+        if let Some(layer)=self.layer.as_mut(){
+            if look.pet!=0{
+                let (_,weather,temp)=crate::desk::weather();
+                layer.motion.weather=weather;
+                layer.motion.temp=temp;
+                layer.motion.ledge=open.iter().filter(|a|unsafe{IsWindowVisible(a.hwnd).as_bool()&&!IsIconic(a.hwnd).as_bool()})
+                    .map(|a|shell::frame(a.hwnd)).find(|r|r.top>ph+12 && r.top<h-80 && r.right.min(w)-r.left.max(0)>pw+80);
+            }
+            let elapsed=idle_ms();
+            if elapsed<layer.clock.idle{layer.clock.next=Instant::now();}
+            layer.clock.idle=elapsed;
+        }
         if self.layer.as_ref().is_some_and(|l| {
+            if l.pet.as_ref().is_some_and(|(_,img)|img.w!=pw){return false}
             l.size == (w, h)
                 && l.flakes.is_empty() == !look.snow
                 && l.pet.is_some() == (look.pet > 0)
@@ -293,12 +340,13 @@ impl Scene {
             }
         }
         let pet = if look.pet > 0 {
-            Sprite::new().zip(Surface::new(80, 66).ok())
+            Sprite::new().zip(Surface::new(pw, ph).ok())
         } else {
             None
         };
         self.start.get_or_insert_with(Instant::now);
         self.layer = Some(Layer {
+            motion:Default::default(),
             clock: FrameClock::new(look.snow),
             next_pet: Instant::now(),
             size: (w, h),
@@ -404,14 +452,62 @@ impl Scene {
             .filter(|_| l.flakes.is_empty() || Instant::now() >= l.next_pet)
         {
             l.next_pet = Instant::now() + pet_period();
-            let (p, left) = walk(t);
-            let x = (18. + p * (w - 110.).max(0.)).round() as i32;
-            let y = (h
-                - (look.height + 20.) * look.size * unsafe { GetDpiForWindow(s.0) } as f32 / 96.
-                - 66.)
-                .round() as i32;
-            let y = y - hop(look.pet, t);
-            g.draw(img, |g| draw_pet(g, left, look.pet, t));
+            let m=&mut l.motion;
+            let speed=[0.55,1.,1.65][look.pet_speed.min(2) as usize];
+            let hour=unsafe{crate::GetLocalTime()}.wHour;
+            let sleeping=bedtime(hour,l.clock.idle);
+            let wet=m.weather>=51;
+            let pace=speed*if m.temp>31. {0.7}else if wet{1.2}else if !(7..22).contains(&hour){0.78}else{1.};
+            let now=Instant::now();
+            let dt=m.last.replace(now).map_or(0.,|last|(now-last).as_secs_f32().min(0.25));
+            let mouse=crate::cursor();
+            let max=(w-img.w as f32-4.).max(4.);
+            let floor=(h-(look.height+20.)*look.size*unsafe{GetDpiForWindow(s.0)} as f32/96.-img.h as f32).max(1.);
+            let (mut fx,mut fy)=m.location.unwrap_or((18.,floor));
+            let follow=l.clock.idle<3500 && (0..w as i32).contains(&mouse.x) && (0..h as i32).contains(&mouse.y);
+            let mut lo=4.;let mut hi=max;let mut target_y=floor;
+            if let Some(r)=m.ledge.filter(|r| if follow {mouse.x>=r.left&&mouse.x<=r.right&&mouse.y<r.top+100}else{t%48.<25.}){
+                lo=(r.left.max(4) as f32).min(max);
+                hi=((r.right-img.w) as f32).clamp(lo,max);
+                target_y=(r.top-img.h) as f32;
+            }
+            let target=if follow{(mouse.x as f32-img.w as f32/2.).clamp(lo,hi)}else if m.left{lo}else{hi};
+            let dx=target-fx;
+            let playing=!sleeping && ((follow&&dx.abs()<22.)||t%28.>24.);
+            let run=(follow&&dx.abs()>80.)||playing;
+            if !sleeping{
+                if dx.abs()>1.{m.left=dx<0.}else if !follow{m.left=!m.left;}
+                let step=dt*pace*if run{360.}else{64.};
+                fx+=dx.clamp(-step,step);
+                fy+=(target_y-fy).clamp(-dt*540.,dt*540.);
+            }
+            m.location=Some((fx,fy));
+            let phase=t*pace*if run{2.2}else{1.};
+            let lift=if sleeping{0.}else if playing{(t*6.).sin().abs()*14.}else{hop(look.pet,phase) as f32};
+            let (x,y)=(fx.round() as i32,(fy-lift).max(0.).round() as i32);
+            g.scale=pet_scale(look.pet_size);
+            g.draw(img,|g|{
+                if sleeping{
+                    let k=0.75+0.025*(t*2.).sin();
+                    g.scaled_at(40.*(1.-k),66.*(1.-k),k,||draw_pet(g,m.left,look.pet,0.));
+                    g.text("z Z",&g.tiny,rect(41.,2.,38.,16.),rgb(0xbceaff));
+                }else{
+                    draw_pet(g,m.left,look.pet,phase);
+                    if playing{
+                        let bx=if m.left{1.}else{69.};
+                        g.fill(rect(bx,48.-(t*7.).sin().abs()*20.,10.,10.),5.,rgb(0xff9840));
+                    }
+                    if wet{
+                        for j in 0..3{
+                            let x=4.+j as f32*32.;
+                            let y=(t*40.+j as f32*5.)%17.;
+                            g.line((x,y),(x-2.,y+5.),1.6,rgb(0x89d9ff));
+                        }
+                    }else if m.weather>=0 && m.temp>31.{
+                        g.fill(rect(64.,3.,10.,10.),5.,rgb(0xffcc37));
+                    }
+                }
+            });
             g.push(s.0, img, POINT { x, y }, 1.);
             if l.first || unsafe { !IsWindowVisible(s.0).as_bool() || IsIconic(s.0).as_bool() } {
                 s.place(x, y, true);
@@ -648,6 +744,7 @@ fn pet(g: &Gfx, x: f32, y: f32, left: bool, dog: bool, t: f32) {
 
 #[test]
 fn turns_at_edges() {
+    assert!(bedtime(23,13000)&&!bedtime(14,13000)&&bedtime(14,60000));
     assert_eq!(walk(0.), (0., false));
     assert_eq!(walk(32.).0, 1.);
     assert_eq!(walk(48.), (0.5, true));
@@ -869,7 +966,7 @@ fn pet_gallery() {
         }
         std::fs::write(path, rgb).unwrap();
     }
-    if let Some(path) = std::env::var_os("TAMGA_PET_THEMES") {
+    if let Some(path) = std::env::var_os("ADALAR_PET_THEMES") {
         let s = Surface::new(816, 792).unwrap();
         g.draw(&s, |g| {
             for (i, name) in crate::theme::THEMES.iter().enumerate() {
@@ -904,6 +1001,11 @@ fn pet_gallery() {
 
 #[test]
 fn snow_periods() {
+    let base=Duration::from_millis(16);
+    assert_eq!(idle_delay(0,base),base);
+    assert_eq!(idle_delay(30_000,base).as_millis(),66);
+    assert_eq!(idle_delay(120_000,base).as_millis(),200);
+    assert!(pet_scale(0)<pet_scale(1) && pet_scale(1)<pet_scale(2));
     assert_eq!(period(0, 165), Duration::from_secs_f64(1. / 30.));
     assert_eq!(period(1, 165), period(2, 60));
     assert_eq!(period(2, 165), Duration::from_secs_f64(1. / 120.));
@@ -912,7 +1014,7 @@ fn snow_periods() {
 
 #[test]
 fn snow_profile() {
-    let Some(path) = std::env::var_os("TAMGA_SNOW_PROFILE") else {
+    let Some(path) = std::env::var_os("ADALAR_SNOW_PROFILE") else {
         return;
     };
     let mut g = Gfx::new(1.).unwrap();

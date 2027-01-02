@@ -1,2 +1,2 @@
 @echo off
-"%~dp0tamga.exe" --geri
+"%~dp0adalar.exe" --geri

@@ -1,18 +1,22 @@
-<img src="gorseller/tamga.png" width="96" alt="TAMGA">
+<img src="gorseller/adalar.png" width="96" alt="Adalar">
 
-# TAMGA
+# Adalar
 
 **Windows 11 için Türkçe, yüzen görev çubuğu** · Rust · Windows x64 · [MIT](LICENSE)
 
-TAMGA çalışırken Windows görev çubuğunu gizler. Soldan çevre birimlerinin piline ve ekran kartı sıcaklığına bakabilir, ortadan uygulama değiştirebilir, sağdan ses mikserini ve takvimi açabilirsiniz. Programdan çıktığınızda Windows görev çubuğu geri gelir.
+Adalar çalışırken Windows görev çubuğunu gizler. Soldan çevre birimlerinin piline ve ekran kartı sıcaklığına bakabilir, ortadan uygulama değiştirebilir, sağdan ses mikserini ve takvimi açabilirsiniz. Programdan çıktığınızda Windows görev çubuğu geri gelir.
 
 **[Windows sürümleri](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) · [Kurulum](#kurulum) · [Entegrasyonlar](docs/ENTEGRASYONLAR.md) · [Sorun giderme](docs/KULLANIM.md) · [Kaynak koddan derleme](docs/GELISTIRME.md)**
 
 > **Projenin kökeni**
 >
-> Bu depo, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) projesinin [7ebd707](https://github.com/mestretero/ADALAR/tree/7ebd7076319cec10ef15e4d0424a172ee9ee9c83) sürümünden çatallanmıştır. Yüzen adalar fikri, temel Rust kodu ve ilk dört tema mestretero’ya aittir. TAMGA, [ertugrulcihatcakir](https://github.com/ertugrulcihatcakir) tarafından sürdürülen bağımsız bir türevdir. Özgün Git geçmişi ve telif bildirimi korunmuştur.
+> Bu depo, [mestretero/ADALAR](https://github.com/mestretero/ADALAR) projesinin [7ebd707](https://github.com/mestretero/ADALAR/tree/7ebd7076319cec10ef15e4d0424a172ee9ee9c83) sürümünden çatallanmıştır. Yüzen adalar fikri, temel Rust kodu ve ilk dört tema mestretero’ya aittir. Adalar, [ertugrulcihatcakir](https://github.com/ertugrulcihatcakir) tarafından sürdürülen bağımsız bir türevdir. Özgün Git geçmişi ve telif bildirimi korunmuştur.
 
-**[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/tamga.exe)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#tamga-ayarları)
+**[Windows 11 x64 için indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest)** · [Sürüm notları](CHANGELOG.md) · [Ayarları keşfedin](docs/KULLANIM.md#adalar-ayarları)
+
+## v0.9.1 · İmzalı güncelleme paketleri
+
+Windows 11 x64 için [adalar.exe dosyasını indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/download/v0.9.1/adalar.exe). Önceki sürümden geçiş için eski uygulamayı kapatın. Bu sürümden itibaren **Ayarlar → Araçlar → Sistem** bölümünden yeni sürümleri denetleyebilir ve kurabilirsiniz. [İmza ve kurulum bilgileri](docs/KULLANIM.md#github-sürümleri) · [Özellik listesi](docs/KONTROL-LISTESI.md)
 
 ## Uygulama içinden görüntüler
 
@@ -26,26 +30,26 @@ Görselleri tam boy açmak için üzerlerine tıklayın. Önizlemeler TAMGA v0.7
 | **Donanım · Sensör seçimi** | **Donanım paneli · Ölçüm grafikleri** |
 | [![Sol adada ve panelde gösterilecek sensörler](gorseller/tamga-sensorler.png)](gorseller/tamga-sensorler.png) | <a href="gorseller/tamga-donanim.png"><img src="gorseller/tamga-donanim.png" width="320" alt="GPU, CPU, RAM, SSD ve fan ölçümleri"></a> |
 
-## TAMGA v0.8.0 ile gelenler
+## Adalar v0.8.0 ile gelenler
 
-- **TAMGA Ayarları → Masaüstü → Kar yağışı · Kare hızı** bölümünden 30, 60, 120 FPS veya Otomatik seçilebilir. Varsayılan 60 FPS’dir. Otomatik, ana monitörün yenileme hızını hedefler.
+- **Adalar Ayarları → Masaüstü → Kar yağışı · Kare hızı** bölümünden 30, 60, 120 FPS veya Otomatik seçilebilir. Varsayılan 60 FPS’dir. Otomatik, ana monitörün yenileme hızını hedefler.
 - Kar tanelerinin konumları toplu güncellenir. Aynı pikselde kalan taneler için işlem yapılmaz. Masaüstü tamamen kapandığında efektler durur.
 - Performans modu açıkken masaüstü dostu daha seyrek çizilir. Karın kare hızı ayrı ayarlanır.
 - Sekiz masaüstü dostunun renkleri ve aksesuarları 11 temaya uyum sağlar. Seçilen dostun büyük önizlemesi Masaüstü ayarlarında görünür.
 
 **Hangi ayarı seçmeliyim?** İşlemci yükünü azaltmak için 30 FPS, günlük kullanım için 60 FPS seçin. Yüksek yenileme hızlı bir ekranda 120 FPS veya Otomatik seçeneğini deneyebilirsiniz. Gerçek kare hızı sistem yüküne ve ekranınıza bağlıdır.
 
-## Çepni artık TAMGA
+## Adalar adıyla devam ediyoruz
 
-v0.7.0 ile uygulamanın adı **TAMGA**, çalıştırılabilir dosyası **tamga.exe** oldu. Mevcut tema, sensör, oyun ve masaüstü ayarları korunur. GitHub adresi ve kullanıcı verilerinin konumu değişmedi.
+v0.9.0 ile uygulamanın adı **Adalar**, çalıştırılabilir dosyası **adalar.exe** oldu. Mevcut tema, sensör, oyun ve masaüstü ayarları korunur. GitHub adresi ve kullanıcı verilerinin konumu değişmedi.
 
-**Eski sürümden geçiş** · Önceki sürümü kapatın, yeni dosyayı kalıcı bir klasöre kaydedin ve kısayollarınızı güncelleyin. Windows ile otomatik başlatmayı kullanıyorsanız TAMGA Ayarları → Genel bölümünden bu seçeneği kapatıp yeniden açın.
+**Eski sürümden geçiş** · Önceki sürümü kapatın, yeni dosyayı kalıcı bir klasöre kaydedin ve kısayollarınızı güncelleyin. Windows ile otomatik başlatmayı kullanıyorsanız Adalar Ayarları → Genel bölümünden bu seçeneği kapatıp yeniden açın.
 
-**Telefondan al** ekranındaki **Değiştir** düğmesiyle dosyaların kaydedileceği klasörü seçin. Aynı ayara **TAMGA Ayarları → Genel** bölümünden de ulaşabilirsiniz. Seçim sonraki aktarımlar için saklanır. Önceki dosyalar taşınmaz.
+**Telefondan al** ekranındaki **Değiştir** düğmesiyle dosyaların kaydedileceği klasörü seçin. Aynı ayara **Adalar Ayarları → Genel** bölümünden de ulaşabilirsiniz. Seçim sonraki aktarımlar için saklanır. Önceki dosyalar taşınmaz.
 
 ## Ayarlar ve ek özellikler
 
-Başlat menüsündeki dişli **TAMGA Ayarları**’nı açar. Genel, Görünüm, Masaüstü, Donanım, Oyun, Ses ve ekran, Ek özellikler sekmelerinden tercihlerinizi değiştirebilirsiniz. Windows ayarlarına **Genel** sekmesinden ulaşabilirsiniz.
+Başlat menüsündeki dişli **Adalar Ayarları**’nı açar. Genel, Görünüm, Masaüstü, Donanım, Oyun, Ses ve ekran, Ek özellikler sekmelerinden tercihlerinizi değiştirebilirsiniz. Windows ayarlarına **Genel** sekmesinden ulaşabilirsiniz.
 
 | Özellik | Nasıl kullanılır? |
 | --- | --- |
@@ -77,7 +81,7 @@ Petlerin renkleri ve aksesuarları seçili temaya uyum sağlar. Ayarlar → Masa
 
 Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve göz kırpar. Kar taneleri farklı hızlarda süzülür. Efekt katmanı fare tıklamalarını geçirir. Ana monitörde uygulama pencerelerinin arkasında çalışır. Pencereler ekranı tamamen kapladığında çizim durur ve efektler için ayrılan yüzeyler serbest bırakılır. Masaüstü yeniden görünür olduğunda hareket geçen süreye göre devam eder.
 
-## TAMGA hangi özellikleri sunuyor?
+## Adalar hangi özellikleri sunuyor?
 
 | Alan | Nasıl çalışır? |
 | --- | --- |
@@ -91,12 +95,12 @@ Seçtiğiniz hayvan adaların üstünde yürür veya zıplar, kenarda döner ve 
 
 ## Kurulum
 
-1. **[Windows 11 x64 için tamga.exe indir](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest/download/tamga.exe)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
-2. İmzasız EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\tamga.exe --lisans` çalıştırın. Önceki sürüm açıksa önce kendi menüsünden kapatın. Sürümler aynı ayarları ve tek örnek denetimini paylaşır.
-3. `tamga.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
+1. **[Windows 11 x64 sürümlerini aç](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases/latest)** veya [Sürümler](https://github.com/ertugrulcihatcakir/Adalar-Plus/releases) sayfasından Windows x64 paketini seçin. GitHub’ın otomatik oluşturduğu **Source code** arşivleri kaynak kod içerir. Derlemek için [geliştirme rehberini](docs/GELISTIRME.md) izleyin.
+2. Windows yayıncı sertifikası bulunmayan EXE dosyasını kalıcı bir klasöre kaydedin. Kurulum gerekmez. Lisansları görmek için aynı klasörde PowerShell üzerinden `.\adalar.exe --lisans` çalıştırın. Önceki sürüm açıksa önce kendi menüsünden kapatın. Sürümler aynı ayarları ve tek örnek denetimini paylaşır.
+3. `adalar.exe` dosyasını normal kullanıcı hesabınızla açın. Görev çubuğu gizlenir. İlk dosya dizini oluşturulurken disk etkinliği artabilir.
 4. Başlat menüsündeki dişliye tıklayın. **Görünüm** bölümünden tema seçin. Otomatik başlangıç için **Genel → Windows açıldığında başlat** seçeneğini etkinleştirin.
 
-**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **TAMGA’yı kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\tamga.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
+**Kapatma ve kurtarma** — Başlat simgesine sağ tıklayıp **Adalar’ı kapat** seçeneğini kullanın. Uygulama kapandığı halde çubuk görünmezse depodaki `Gorev-Cubugunu-Geri-Getir.cmd` dosyasını veya aynı klasörde PowerShell’den `.\adalar.exe --geri` komutunu çalıştırın. [Diğer kurtarma adımları](docs/KULLANIM.md#kurtarma-ve-kaldırma).
 
 ## Masaüstünü ayarlama
 
@@ -128,7 +132,7 @@ Başlat simgesine sağ tıklayın ve **Boyut, renk ve stil** menüsünü açın.
 
 ## Birlikte çalışan uygulamalar
 
-Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslarına tabidir. TAMGA bunların çalıştırılabilir dosyalarını içermez.
+Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslarına tabidir. Adalar bunların çalıştırılabilir dosyalarını içermez.
 
 | Yazılım | Kullanım |
 | --- | --- |
@@ -161,7 +165,7 @@ Aşağıdaki yazılımlar isteğe bağlıdır. Ayrı kurulur ve kendi lisanslar�
 
 ## Gizlilik ve sınırlar
 
-TAMGA kısayolları, pano değişikliklerini, açık pencereleri ve bildirim alanını izler. Arama için yerel dosya adlarını dizine ekler. Telefon aktarımı açıkken özel ağda geçici bir HTTP sunucusu çalışır. Bağlantı şifrelenmez. Ortak ağlarda bu özelliği kullanmayın. [Veri konumları ve çalışma biçimi](docs/KULLANIM.md#veriler-ve-izinler).
+Adalar kısayolları, pano değişikliklerini, açık pencereleri ve bildirim alanını izler. Arama için yerel dosya adlarını dizine ekler. Telefon aktarımı açıkken özel ağda geçici bir HTTPS sunucusu çalışır. Telefonda sertifikanın SHA-256 parmak izini bilgisayardakiyle karşılaştırın. Ortak ağlarda bu özelliği kullanmayın. [Veri konumları ve çalışma biçimi](docs/KULLANIM.md#veriler-ve-izinler).
 
 Windows 11 x64 üzerinde denendi. Windows sürümü, sistem dili, DPI, donanım ve sürücüler sonucu etkileyebilir. Özellikle görünür tepsi simgeleri Explorer’ın sunduğu düğmelere bağlıdır. Tüm uygulamalarda sağ tık menüsü veya çift tıklama desteği yoktur.
 

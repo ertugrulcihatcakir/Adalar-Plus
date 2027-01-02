@@ -28,10 +28,13 @@ mod picker;
 mod pinned;
 mod places;
 mod player;
+mod rail;
+mod desk;
 mod qr;
 mod rates;
 mod sensors;
 mod shelf;
+mod security;
 mod shell;
 mod start;
 mod theme;
@@ -284,6 +287,7 @@ impl Screen {
 struct Screen {
     m: shell::Monitor,
     panels: [Panel; 6],
+    rail: rail::Rail,
     dock: Dock,
     arrow: Spring, // ok: 0 yukarı, 1 aşağı bakıyor
     visible: bool,
@@ -314,7 +318,7 @@ struct Overlay {
 impl Overlay {
     fn new(stiffness: f32) -> Result<Overlay> {
         let mut panel = Panel::new(0.0)?;
-        panel.show = Spring::new(0.0, stiffness, 0.18);
+        panel.show = Spring::new(0.0, stiffness * 1.45, 0.09);
         Ok(Overlay { panel, open: false, redraw: false, screen: 0, center: 0, bottom: 0 })
     }
 
@@ -372,7 +376,7 @@ impl Overlay {
         let Some(s) = &self.panel.surface else { return };
         let (low, high) = (m.area.left, m.area.right - s.w);
         let x = (self.center - s.w / 2).clamp(low, high.max(low));
-        let y = (self.bottom + px(EDGE) - s.h).max(m.area.top) + ((1.0 - show) * 16.0 * m.scale) as i32;
+        let y = (self.bottom + px(EDGE) - s.h).max(m.area.top) + ((1.0 - show.clamp(0.,1.)).powi(2) * 11.0 * m.scale).round() as i32;
         g.push(self.panel.hwnd, s, POINT { x, y }, show * 1.4);
         extra(show * 1.4);
     }
@@ -404,6 +408,7 @@ enum Kind {
     Calendar,
     Tray,
     Control,
+    Quick,
     Hardware,
     System,
     Look,
@@ -489,11 +494,13 @@ struct App {
     bubble_until: Instant,
     console: Console,
     pins: Vec<shell::Pin>,
+    widgets: winter::Board,
     winter: winter::Scene,
     look: Look,
     gauges: [Gauge; 3],
     time: (String, String),
     windows: Vec<HWND>, // açık pencereler
+    live_audio: Option<(Option<String>,u8)>,
     music: Option<Music>,
     music_hot: Option<usize>, // farenin altındaki müzik düğmesi
     player: Sender<media::Ask>,
@@ -505,7 +512,7 @@ struct App {
     guests: Option<(Vec<String>, String)>, // önizlemeye gidecek dosyalar
     to_places: bool, // önizleme kapanınca hızlı panele dön
     resume: bool,
-    explorer: std::sync::mpsc::Sender<isize>,
+    explorer: std::sync::OnceLock<std::sync::mpsc::Sender<isize>>,
     note: Overlay,
     note_view: Toast,
     note_until: Instant,
@@ -540,9 +547,11 @@ fn main() -> Result<()> {
             Some("--lisans") => {
                 let text = concat!(include_str!("../LICENSE"), "\n", include_str!("../THIRD-PARTY.txt"));
                 if let Some(path) = std::env::var_os("TEMP") {
-                    let file = std::path::PathBuf::from(path).join("TAMGA-Lisanslar.txt");
+                    let file = std::path::PathBuf::from(path).join("Adalar-Lisanslar.txt");
                     if std::fs::write(&file, text).is_ok() {
-                        let _ = std::process::Command::new("notepad.exe").arg(file).spawn();
+                        if let Some(dir)=security::system_dir(){
+                            let _=std::process::Command::new(dir.join("notepad.exe")).arg(file).spawn();
+                        }
                     }
                 }
                 return Ok(());
@@ -603,6 +612,7 @@ fn main() -> Result<()> {
             lpfnWndProc: Some(window_proc),
             hInstance: GetModuleHandleW(None)?.into(),
             lpszClassName: w!("Ada"),
+            hIcon: LoadIconW(Some(GetModuleHandleW(None)?.into()), windows::core::PCWSTR(1usize as *const u16))?,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
         };
@@ -635,7 +645,7 @@ impl App {
         let files = Files::new(popup.panel.hwnd, FILES);
         let places = places::Places::new(popup.panel.hwnd, PLACES);
         shelf::accept(popup.panel.hwnd);
-        index::start();
+
         clip::listen();
         let look = Look::load();
         theme::apply(&look);
@@ -663,11 +673,13 @@ impl App {
             bubble_until: Instant::now(),
             console: Console::default(),
             pins: first_pins(),
+            widgets: winter::Board::default(),
             winter: winter::Scene::default(),
             look,
             gauges: [gauge("\u{E95B}", false), gauge("\u{E765}", false), gauge("\u{E950}", true)],
             time: Default::default(),
             windows: vec![],
+            live_audio: None,
             music: None,
             music_hot: None,
             player,
@@ -679,7 +691,7 @@ impl App {
             guests: None,
             to_places: false,
             resume: false,
-            explorer: explorer::start(popup.panel.hwnd, EXPLORED),
+            explorer: Default::default(),
             note: Overlay::new(300.0)?,
             note_view: Toast::default(),
             note_until: Instant::now(),
@@ -728,6 +740,7 @@ impl App {
             let panels = [Panel::new(0.0)?, Panel::new(0.05)?, Panel::new(0.10)?, Panel::new(0.13)?, Panel::new(0.03)?, Panel::new(0.08)?];
             panels.iter().for_each(|p| shelf::accept(p.hwnd));
             self.screens.push(Screen {
+                rail: rail::Rail::new()?,
                 m,
                 panels,
                 dock,
@@ -832,6 +845,12 @@ impl App {
     }
 
     fn handle(&mut self, e: Event) {
+        if self.drag_bar(&e){return}
+        if self.widgets.editing() && self.widgets.editor_event(&e){
+            if !matches!(e,Event::Move(..)|Event::Leave(..)){self.ticks=0;}
+            if !self.widgets.editing(){self.settle();}
+            return
+        }
         if let Some(p) = &mut self.picker {
             match e {
                 Event::Move(..) => return p.moved(),
@@ -873,6 +892,12 @@ impl App {
                 self.show_bubble(s, (m.area.left + m.area.right) / 2, 1800);
                 self.arrange();
             }
+            Event::Click(h,x,y) if self.screens.iter().any(|s|s.rail.panel.hwnd==h)=>{
+                if let Some(i)=self.screens.iter().position(|s|s.rail.panel.hwnd==h){self.rail_click(i,x,y);}
+            }
+            Event::Menu(h,_,_) if self.screens.iter().any(|s|s.rail.panel.hwnd==h)=>{
+                if let Some(i)=self.screens.iter().position(|s|s.rail.panel.hwnd==h){self.toggle(Kind::Settings(7),i,None);}
+            }
             Event::Move(h, x, y) => match self.from(h) {
                 From::Popup if self.popup.open => {
                     let (x, y) = self.popup.point(x, y, self.screens[self.popup.screen].m.scale);
@@ -891,6 +916,7 @@ impl App {
                     self.note.redraw |= self.note_view.moved(x, y);
                 }
                 From::Island(s, i) => {
+                    if i==DOCK && self.widgets.rail==1 {self.screens[s].rail.hide();}
                     self.screens[s].panels[i].hover.to = 1.0;
                     if i==LEFT && (STAT*2. ..LEFT_WIDTH-5.).contains(&self.island_x(s,i,x)) && !self.popup.open {
                         self.sensor_hover.get_or_insert((s,Instant::now()));
@@ -1160,7 +1186,8 @@ impl App {
                 if self.popup.open && (self.kind == Kind::Model || self.kind == Kind::Files && self.views.files.is_guest()) {
                     self.close_popup();
                 } else {
-                    let _ = self.explorer.send(w as isize);
+                    let target=self.popup.panel.hwnd;
+                    let _ = self.explorer.get_or_init(||explorer::start(target, EXPLORED)).send(w as isize);
                 }
             }
             EXPLORED => {
@@ -1197,6 +1224,7 @@ impl App {
                 self.views.files.receive(&self.g);
                 self.popup.redraw |= self.popup.open && self.kind == Kind::Files;
             }
+            keys::ESCAPE if self.widgets.editing()=>{self.widgets.cancel_edit();self.settle();self.ticks=0;},
             keys::ESCAPE if self.picker.is_some() => self.end_pick(),
             keys::ESCAPE if self.popup.open && self.kind == Kind::Files && self.views.files.back() => self.popup.redraw = true,
             keys::ESCAPE => self.close_popup(),
@@ -1467,6 +1495,7 @@ impl App {
     }
 
     fn open(&mut self, kind: Kind, s: usize, center: i32, bottom: i32) {
+        if self.widgets.editing(){self.widgets.cancel_edit();self.settle();}
         self.close_card();
         self.g.scale = self.screens[s].m.scale;
         let front = unsafe { GetForegroundWindow() };
@@ -1525,7 +1554,7 @@ impl App {
                 self.views.tray.refresh(&self.g);
             }
             k => {
-                let width = if matches!(k,Kind::Settings(_)){544.0} else if matches!(k, Kind::Control | Kind::Look) { 290.0 } else { 244.0 };
+                let width = if matches!(k,Kind::Settings(_)){544.0} else if matches!(k, Kind::Control | Kind::Quick | Kind::Look) { 290.0 } else { 244.0 };
                 self.views.list = List::new(width, self.rows(), audio::volume());
                 if let Kind::Settings(page)=k {self.views.list.settings=Some(*page);}
                 if matches!(k,Kind::Look | Kind::Settings(1)) {
@@ -1536,6 +1565,7 @@ impl App {
                 }
             }
         }
+        if self.widgets.rail!=3 { self.screens[s].rail.hide(); }
         self.popup.show(s, center, bottom);
         self.settle();
         unsafe {
@@ -1564,7 +1594,7 @@ impl App {
 
     /// Panel açıldı ya da kapandı: ok ve Esc ona göre.
     fn settle(&mut self) {
-        keys::PANEL_OPEN.store(self.popup.open, Relaxed);
+        keys::PANEL_OPEN.store(self.popup.open || self.widgets.editing(), Relaxed);
         for (i, s) in self.screens.iter_mut().enumerate() {
             s.arrow.to = (self.popup.open && self.kind == Kind::Tray && self.popup.screen == i) as i32 as f32;
         }
@@ -1584,6 +1614,16 @@ impl App {
         let screens = self.screens.len();
         match kind {
             Kind::Settings(page)=>self.settings_rows(*page),
+            Kind::Quick => vec![
+                Row::Caption("Hızlı panel".into()),
+                Row::Split(vec![("Wi-Fi".into(),false,Act::Launch("ms-settings:network-wifi".into())),("Bluetooth".into(),false,Act::Launch("ms-settings:bluetooth".into())),("Parlaklık".into(),false,Act::Launch("ms-settings:display".into()))]),
+                Row::Caption("Ses ve medya".into()),Row::Volume,
+                Row::Split(pick(&["Önceki","Oynat / Dur","Sonraki"],255,Act::Playback)),
+                item("\u{E767}","Ses çıkışı ve uygulama sesleri",Act::Controls),
+                item("\u{E722}","Ekran görüntüsü",Act::Capture),
+                item("\u{ECA5}","Widget’lar ve bilgi şeridi",Act::Settings(7)),
+                Row::Split(vec![("Kilitle".into(),false,Act::Lock),("Uyku".into(),false,Act::Sleep)])
+            ],
             Kind::Control => {
                 let mut rows = vec![];
                 if self.console.active || (screens > 1 && Console::candidate().is_some()) {
@@ -1623,8 +1663,9 @@ impl App {
                 }
                 rows.push(Row::Volume);
                 rows.push(item("\u{E9E9}", "Uygulama sesleri", Act::Mixer));
+                rows.push(item("\u{E713}", "Hızlı panel", Act::Quick));
                 rows.push(item("\u{E790}", "Boyut, renk ve stil", Act::Look));
-                rows.push(item("\u{E713}", "TAMGA Ayarları", Act::Settings(0)));
+                rows.push(item("\u{E713}", "Adalar Ayarları", Act::Settings(0)));
                 rows
             }
             Kind::Look => vec![
@@ -1639,12 +1680,12 @@ impl App {
                 toggle("\u{E9CA}", "Masaüstünde kar", self.look.snow, Act::Snow),
                 Row::Tune(0, "Boyut", format!("%{:.0}", self.look.size * 100.0)),
                 Row::Tune(1, "Kalınlık", format!("{:.0}", self.look.height)),
-                Row::Tune(2, "Büyüme", format!("%{:.0}", self.look.grow * 62.0)),
+                Row::Tune(2, "Büyüme", format!("%{:.0}", self.look.grow * 43.4)),
                 Row::Tune(3, "Doluluk", format!("%{:.0}", self.look.opacity * 100.0)),
                 item("\u{E777}", "Varsayılana dön", Act::LookReset),
             ],
             Kind::System => vec![
-                item("\u{E713}", "TAMGA Ayarları", Act::Settings(0)),
+                item("\u{E713}", "Adalar Ayarları", Act::Settings(0)),
                 toggle("\u{E7FC}", "Otomatik oyun modu", self.game.enabled, Act::GameMode),
                 Row::Item { glyph: "\u{EF3C}", text: "Renk seç".into(), note: "Win+Shift+C".into(), on: false, act: Act::PickColor },
                 item("\u{E896}", "İndirilenler", Act::Files),
@@ -1657,7 +1698,7 @@ impl App {
                 toggle("\u{E740}", "Pencerelerin üzerinde göster", self.overlay_windows, Act::OverlayWindows),
                 toggle("\u{EA8F}", "Bildirimler bizden", self.look.toasts, Act::OwnToasts),
                 toggle("\u{E7B5}", "Windows açıldığında başlat", shell::autostart(), Act::Autostart),
-                item("\u{E711}", "TAMGA’yı kapat", Act::Quit),
+                item("\u{E711}", "Adalar’ı kapat", Act::Quit),
             ],
             Kind::Power => vec![
                 item("\u{E72E}", "Kilitle", Act::Lock),
@@ -1812,9 +1853,13 @@ impl App {
 
     fn act(&mut self, act: Act) {
         match act {
+            Act::Desk(n)=>return self.desk_action(n),
             // Menü açık kalır
             Act::Volume(v) => {
                 audio::set_volume(v);
+                if let Some(s)=self.screens.get_mut(self.popup.screen).filter(|s|s.rail.live.visible){
+                    s.rail.live.notify(format!("Ses   %{:.0}",v*100.),1300,Some(v));
+                }
                 self.popup.redraw = true;
                 return;
             }
@@ -1823,6 +1868,11 @@ impl App {
                 let area=self.screens[s].m.area;
                 return self.open(Kind::Settings(page),s,(area.left+area.right)/2,self.above(s));
             }
+            Act::Playback(n) => {
+                let _=self.player.send(match n{0=>media::Ask::Previous,1=>media::Ask::Toggle,_=>media::Ask::Next});
+                return;
+            }
+            Act::Quick => return self.toggle(Kind::Quick,self.popup.screen,None),
             Act::Controls => return self.open(Kind::Control,self.popup.screen,self.popup.center,self.popup.bottom),
             Act::Extra(flag) => {
                 extras::toggle(flag);
@@ -1952,13 +2002,58 @@ impl App {
                 let s = self.popup.screen;
                 return self.toggle(Kind::Find, s, None);
             }
+            Act::DockStyle(index) => {
+                let (size,height,grow,opacity)=match index {
+                    0=>(0.86,38.,0.32,0.92),
+                    1=>(1.,46.,0.85,0.84),
+                    _=>(1.12,54.,1.18,0.74),
+                };
+                self.look.size=size;
+                self.look.height=height;
+                self.look.grow=grow;
+                self.look.opacity=opacity;
+                self.look.save();
+                self.views.list.tunes=(0..4).map(|n|Slider::new(self.look.part(n))).collect();
+                return self.look_changed();
+            }
             Act::Tune(n, part) => {
                 self.look.set_part(n, part);
                 return self.look_changed();
             }
+            Act::Design(n)=>{
+                let slot=if n<2{w!("DesignA")}else{w!("DesignB")};
+                if n%2==0{
+                    let raw=self.look.encoded();
+                    shell::write_setting(shell::SETTINGS,slot,&raw);
+                    return self.tell(if shell::read_setting(shell::SETTINGS,slot)==Some(raw){"Tema kaydedildi"}else{"Tema kaydedilemedi"});
+                }
+                let Some(raw)=shell::read_setting(shell::SETTINGS,slot) else{return self.tell("Önce bu alana bir tema kaydet")};
+                self.look.apply_design(&raw);
+                self.look.save();
+                self.views.list.tunes=(0..4).map(|i|Slider::new(self.look.part(i))).collect();
+                return self.look_changed();
+            }
+            Act::PetSize(n)|Act::PetSpeed(n)=>{
+                if matches!(act,Act::PetSize(_)){self.look.pet_size=n}else{self.look.pet_speed=n}
+                self.look.save();
+                return self.refresh_menu();
+            }
             Act::Pet(n) => {
                 self.look.pet = n;
                 self.look.save();
+                return self.refresh_menu();
+            }
+            Act::Widget(winter::Widget::Edit) => {
+                self.close_popup();
+                self.close_card();
+                self.widgets.edit();
+                self.settle();
+                self.ticks=0;
+                return self.arrange();
+            }
+            Act::Widget(command) => {
+                self.widgets.change(command);
+                self.ticks=0;
                 return self.refresh_menu();
             }
             Act::SnowSpeed(index) => {
@@ -2098,6 +2193,7 @@ impl App {
                 self.ticks = 0;
             }
             Act::NextScreen(w) => shell::to_next_screen(w),
+            Act::Capture => shell::press(&[VK_LWIN,VK_SHIFT,VK_S]),
             Act::Launch(link) => shell::launch(&link),
             Act::NewWindow(key, link) => shell::new_window(&key, &link),
             Act::Explorer(path) if path.is_empty() => shell::new_window("explorer.exe", ""),
@@ -2258,7 +2354,7 @@ impl App {
         if self.popup.open {
             match self.kind {
                 Kind::Tray => return self.views.tray.slider.set(level),
-                Kind::Control | Kind::Settings(_) => return self.views.list.slider.set(level),
+                Kind::Control | Kind::Quick | Kind::Settings(_) => return self.views.list.slider.set(level),
                 _ => {}
             }
         }
@@ -2269,6 +2365,9 @@ impl App {
     fn show_level(&mut self, s: usize, level: f32, name: Option<String>) {
         self.card.close(); // hangi simgede olduğumuz unutulmaz; yoksa fare kıpırdayınca kart yine açılır
         self.card_wait = true;
+        if self.screens[s].rail.live.visible {
+            return self.screens[s].rail.live.notify(format!("{}   %{:.0}",name.as_deref().unwrap_or("Ses"),level*100.),1300,Some(level));
+        }
         self.bubble_view.text = None;
         if !self.bubble.open || self.bubble_view.name != name {
             self.bubble_view.slider = Slider::new(level);
@@ -2285,8 +2384,9 @@ impl App {
     }
 
     fn tell_for(&mut self, text: &str, ms: u64) {
-        self.bubble_view.text = Some(text.into());
         let s = self.popup.screen;
+        if self.screens[s].rail.live.visible && text.chars().count()<42 {return self.screens[s].rail.live.notify(text.into(),ms,None);}
+        self.bubble_view.text = Some(text.into());
         let m = &self.screens[s].m;
         self.show_bubble(s, (m.area.left + m.area.right) / 2, ms);
     }
@@ -2309,6 +2409,9 @@ impl App {
             return toasts::ask(toasts::Ask::List); // zaten listeye bakıyor
         }
         if hardware::PLAYING.load(Relaxed) { return; }
+        if let Some(s)=self.screens.iter_mut().find(|s| s.rail.live.visible && inside(&s.m.area,cursor())) {
+            s.rail.live.notification(&n.app,&n.title,&n.body);
+        }
         self.notes.push(n);
         if !self.note.open {
             self.next_note(None);
@@ -2340,7 +2443,7 @@ impl App {
             } else if level <= LOW && !std::mem::replace(&mut self.warned[i], true) {
                 let name = if i == 1 { "Klavyenin" } else if sensors::HUB.load(Relaxed) { "Farenin" } else { "Kulaklığın" };
                 self.notify(Note {
-                    app: "TAMGA".into(),
+                    app: "Adalar".into(),
                     title: format!("{name} pili azaldı: %{level}"),
                     body: "Şarja takmayı unutma.".into(),
                     ..Default::default()
@@ -2355,6 +2458,7 @@ impl App {
         if self.popup.open || self.bubble.open || self.note.open || hardware::PLAYING.load(Relaxed){return}
         let p=cursor();
         let Some(s)=self.screens.iter().position(|s|inside(&s.m.area,p)&&!s.full) else{return};
+        if self.screens[s].rail.live.visible {return self.screens[s].rail.live.notify(text,2600,None);}
         let a=self.screens[s].m.area;
         self.bubble_view.text=Some(text);
         self.show_bubble(s,(a.left+a.right)/2,2400);
@@ -2363,7 +2467,7 @@ impl App {
     fn read_music(&mut self) {
         let mut now = media::NOW.lock().unwrap();
         let old = self.music.take();
-        let changed=extras::enabled(extras::DYNAMIC) && now.as_ref().is_some_and(|t|t.playing && !t.title.is_empty() && old.as_ref().is_none_or(|o|o.title!=t.title || o.artist!=t.artist));
+        let changed=(self.widgets.rail==3 || extras::enabled(extras::DYNAMIC)) && now.as_ref().is_some_and(|t|t.playing && !t.title.is_empty() && old.as_ref().is_none_or(|o|o.title!=t.title || o.artist!=t.artist));
         self.music = now.as_mut().filter(|t| !t.title.is_empty()).map(|t| {
             let same = old.as_ref().is_some_and(|o| o.playing == t.playing && o.title == t.title);
             Music {
@@ -2432,7 +2536,7 @@ impl App {
         let x = screen.dock.preview_center(key);
         let scale = m.scale * self.look.size;
         let center = (m.area.left + m.area.right) / 2 + (x * scale).round() as i32;
-        let bottom = self.above(s) - (4.0 * m.scale).ceil() as i32;
+        let bottom = self.above(s) - (4.0 * m.scale + screen.dock.expansion() * scale).ceil() as i32;
         self.card.show(s, center, bottom);
     }
 
@@ -2484,6 +2588,7 @@ impl App {
 
     /// Saniyede birkaç kez: saat, açık pencereler ve gizlenme kararı.
     fn tick(&mut self) {
+        if desk::RESTART.swap(false,Relaxed){return self.act(Act::Quit)}
         if let Some((s,since))=self.sensor_hover {
             if since.elapsed().as_millis()>=320 {
                 self.sensor_hover=None;
@@ -2524,9 +2629,32 @@ impl App {
             }
         }
         self.ticks = self.ticks.wrapping_add(1);
+        if self.ticks%10==0 {
+            desk::weather_tick();
+            if self.ticks==10 || self.ticks%3000==0{desk::auto_check();}
+            if self.popup.open && self.kind==Kind::Settings(8){self.refresh_menu();}
+        }
+        if self.popup.open && self.kind==Kind::Settings(6) {
+            if hardware::sample_usage(){self.refresh_menu();}
+        }else{hardware::reset_usage();}
         if self.ticks % 5 != 1 {
             return self.arrange();
         }
+        if self.widgets.rail==3 && self.screens.iter().any(|s|s.rail.live.visible) && !hardware::PLAYING.load(Relaxed){
+            let id=audio::default_id();
+            let v=(audio::volume()*100.).round() as u8;
+            if let Some((old,level))=&self.live_audio{
+                if let Some(s)=self.screens.iter_mut().find(|s|s.rail.live.visible && inside(&s.m.area,cursor())){
+                    if old!=&id {
+                        let name=audio::outputs().into_iter().find(|o|o.current).map(|o|o.name).unwrap_or_else(||"Ses çıkışı yok".into());
+                        s.rail.live.notify(name,2200,None);
+                    }else if *level!=v{
+                        s.rail.live.notify(format!("Ses   %{v}"),1300,Some(v as f32/100.));
+                    }
+                }
+            }
+            self.live_audio=Some((id,v));
+        }else{self.live_audio=None;}
         let now = shell::monitors();
         if Instant::now() >= self.ear_until {
             bar::keep_hidden(&now, if self.look.smart || self.overlay_windows { 0.0 } else { self.reach() });
@@ -2556,6 +2684,7 @@ impl App {
                 for p in &mut s.panels {p.show.jump(0.);p.wait=0.;p.hover.jump(0.);p.hide();}
             }
         }
+        if pause && self.widgets.editing(){self.widgets.cancel_edit();self.settle();}
         if hardware::PLAYING.swap(pause,Relaxed)!=pause && pause {
             self.sensor_hover=None;
             self.popup.close(); self.settle(); self.close_card(); self.bubble.close(); self.note.close();
@@ -2563,6 +2692,9 @@ impl App {
             self.winter=Default::default();
         }
         if !pause { self.winter.update(&open, &self.look); }
+        if self.widgets.tick(&mut self.g, &open, &self.look, pause, self.music.as_ref()) && !pause {
+            self.pulse(self.widgets.phase_message().into());
+        }
         self.windows = open.iter().map(|w| w.hwnd).collect();
         let asking = self.screens.iter().any(|s| s.dock.asking());
         if asking && !self.asked {
@@ -2604,7 +2736,7 @@ impl App {
             let dock = px(s.dock.half());
             let left_width=s.left_width(&self.look);
             let music_end = a.left + px(MARGIN + left_width + GAP + MUSIC_WIDTH);
-            let music = playing && music_end + px(GAP) < middle - dock;
+            let music = extras::enabled(extras::MUSIC_BAR) && playing && music_end + px(GAP) < middle - dock;
 
             let here = inside(&a, p);
             s.edge = if here && p.y >= a.bottom - 2 { s.edge + 1 } else { 0 };
@@ -2635,6 +2767,12 @@ impl App {
                     panel.wait = if to == 0.0 { 0.0 } else { panel.delay };
                     panel.show.to = to;
                 }
+            }
+            let mode=self.widgets.rail;
+            if self.widgets.editing() || mode==0 || s.full || (mode!=3 && (!s.visible || using)) || hardware::PLAYING.load(Relaxed) || (mode==1 && s.panels[DOCK].hover.to>0.) {
+                s.rail.hide();
+            }else{
+                s.rail.show(&mut self.g,&s.m,&self.look,mode,&self.time.0,s.dock.active_name(),self.music.as_ref());
             }
             shown |= s.visible;
         }
@@ -2700,6 +2838,9 @@ impl App {
 
     fn step(&mut self, dt: f32) -> bool {
         let mut any = false;
+        for s in &mut self.screens {
+            any |= s.rail.live.frame(&mut s.rail.panel,&mut self.g,&s.m,&self.look,&self.time.0,self.music.as_ref(),dt);
+        }
         let gauges = self.gauges.iter_mut().fold(false, |moved, g| {
             let moving = g.value.moving();
             g.value.step(dt);
@@ -2886,7 +3027,7 @@ fn paint_island(g: &mut Gfx, s: &mut Screen, i: usize, face: Face) {
         SHELF => a.right - w - px(clock + arrow_width + GAP * 2.0),
         _ => a.right - w,
     };
-    let at = POINT { x, y: a.bottom - h };
+    let at = desk::position(i,x,a,w,h);
     g.glass.locate(at.x, at.y, a);
     let drop = (1.0 - show) * (height + MARGIN + 6.0);
     let base = h as f32 / g.scale - MARGIN + drop;

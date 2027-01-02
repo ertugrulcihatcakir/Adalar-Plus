@@ -235,6 +235,8 @@ pub struct Look {
     pub theme: u8,
     pub shape: u8,
     pub pet: u8,
+    pub pet_size:u8,
+    pub pet_speed:u8,
     pub snow: bool,
     pub accent: u8, // 0: duvar kâğıdından
     pub smart: bool,  // pencere değince gizlen
@@ -248,7 +250,7 @@ impl Look {
         grow: 0.8,
         opacity: 0.93,
         theme: 0,
-        shape: 0, pet: 2, snow: true,
+        shape: 0, pet: 2, snow: true, pet_size:1, pet_speed:1,
         accent: 1,
         smart: false,
         toasts: true,
@@ -268,8 +270,16 @@ impl Look {
 
     pub fn load() -> Look {
         let text = read_setting(SETTINGS, w!("Gorunum")).unwrap_or_default();
+        Self::parse(&text)
+    }
+    fn parse(text:&str)->Self{
         let all: Vec<f32> = text.split_whitespace().filter_map(|v| match v { "true" => Some(1.0), "false" => Some(0.0), _ => v.parse().ok() }).collect();
         let mut look = Self::DEFAULT;
+        if all.iter().any(|v|!v.is_finite()){return look}
+        if let [_,_,_,_,_,_,_,_,_,_,_,size,speed,..]=all[..] {
+            look.pet_size=(size as u8).min(2);
+            look.pet_speed=(speed as u8).min(2);
+        }
         if let [size, height, grow, ref rest @ ..] = all[..] {
             look = Look { size, height, grow, ..look };
             if let [opacity, theme, shape, accent, smart, toasts, ref extras @ ..] = rest[..] {
@@ -290,13 +300,30 @@ impl Look {
     }
 
     pub fn save(&self) {
-        write_setting(SETTINGS, w!("Gorunum"), &format!(
-            "{:.3} {:.2} {:.3} {:.3} {} {} {} {} {} {} {}",
-            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8, self.pet, self.snow as u8
-        ));
+        write_setting(SETTINGS,w!("Gorunum"),&self.encoded());
+    }
+    pub fn apply_design(&mut self,raw:&str){
+        let saved=Self::parse(raw);
+        *self=Self{smart:self.smart,toasts:self.toasts,pet:self.pet,snow:self.snow,pet_size:self.pet_size,pet_speed:self.pet_speed,..saved};
+    }
+    pub fn encoded(&self)->String{
+        format!(
+            "{:.3} {:.2} {:.3} {:.3} {} {} {} {} {} {} {} {} {}",
+            self.size, self.height, self.grow, self.opacity, self.theme, self.shape, self.accent, self.smart as u8, self.toasts as u8, self.pet, self.snow as u8,self.pet_size,self.pet_speed
+        )
     }
 }
 
+#[test]
+fn saved_design(){
+    let custom=Look{theme:3,shape:1,pet_size:2,pet_speed:0,..Look::DEFAULT};
+    let raw=custom.encoded();
+    assert!(Look::parse(&raw)==custom);
+    let mut other=Look{pet:4,smart:true,..Look::DEFAULT};
+    other.apply_design(&raw);
+    assert!(other.theme==3 && other.shape==1 && other.smart && other.pet==4 && other.pet_size==1);
+    assert_eq!(Look::parse("1 46 1 1 0 0 0 1 1 2 0").pet_speed,1);
+}
 /// Başlat'tan kaç kez açıldığı: (uygulama kimliği, sayı).
 pub fn usage() -> Vec<(String, u32)> {
     let text = read_setting(SETTINGS, w!("Kullanim")).unwrap_or_default();

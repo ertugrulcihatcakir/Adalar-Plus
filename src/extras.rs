@@ -7,7 +7,9 @@ pub const MIC: u32 = 2;
 pub const ALERT: u32 = 4;
 pub const DYNAMIC: u32 = 8;
 pub const ECO: u32 = 16;
+pub const MUSIC_BAR: u32 = 32;
 static FLAGS: AtomicU32 = AtomicU32::new(0);
+pub static LINK: AtomicU32 = AtomicU32::new(0);
 static SPEED: AtomicU64 = AtomicU64::new(u64::MAX);
 
 pub fn load() {
@@ -33,6 +35,7 @@ pub struct Traffic {
 }
 impl Traffic {
     pub fn update(&mut self, visible: bool) {
+        LINK.store(0,Relaxed);
         if !visible || !enabled(NET) {
             self.last = None;
             SPEED.store(u64::MAX, Relaxed);
@@ -51,6 +54,7 @@ impl Traffic {
                     if row.OperStatus.0 != 1 || row.InterfaceAndOperStatusFlags._bitfield & 1 == 0 {
                         continue;
                     }
+                    if row.Type==71 || LINK.load(Relaxed)==0 {LINK.store(row.Type,Relaxed);}
                     key ^= row.InterfaceLuid.Value;
                     down = down.saturating_add(row.InOctets);
                     up = up.saturating_add(row.OutOctets);

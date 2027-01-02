@@ -54,6 +54,21 @@ impl Glass {
             g.texture(b, area, r, radius, 0.48);
         }
     }
+    pub fn glint(&self,g:&Gfx,r:D2D_RECT_F,radius:f32,t:f32,on:f32){
+        let w=r.right-r.left;
+        let len=w*0.32;
+        let x=r.left+w*(0.34+t*0.54);
+        for i in 0..5{
+            let k=i as f32;
+            let ink=Color(0.82,0.96,1.,on*(0.09+0.055*k));
+            g.clip(rect(x+k,r.top,(len-2.*k).max(1.),(r.bottom-r.top)*0.46),||{
+                g.outline(r,radius,1.+(4.-k)*0.75,ink);
+            });
+        }
+        g.clip(rect(r.left+r.right-x-len,r.bottom-6.,len,7.),||{
+            g.outline(r,radius,2.,Color(0.43,0.84,1.,0.58*on));
+        });
+    }
     pub fn light(&self, g: &Gfx, r: D2D_RECT_F, radius: f32) {
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         if w < 6. || h < 6. {

@@ -1,6 +1,6 @@
 use super::*;
 
-pub const TABS: [(&str, &str); 7] = [
+pub const TABS: [(&str, &str); 9] = [
     ("\u{E713}", "Genel"),
     ("\u{E790}", "Görünüm"),
     ("\u{E7F4}", "Masaüstü"),
@@ -8,12 +8,14 @@ pub const TABS: [(&str, &str); 7] = [
     ("\u{E7FC}", "Oyun"),
     ("\u{E767}", "Ses ve ekran"),
     ("\u{E945}", "Ek özellikler"),
+    ("\u{ECA5}", "Widget’lar"),
+    ("\u{E70F}", "Araçlar"),
 ];
 
 pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
     let p = pal();
     g.fill(rect(150., 16., 1., h - 32.), 0., p.text.alpha(0.12));
-    g.text("TAMGA Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
+    g.text("Adalar Ayarları", &g.clock, rect(6., 6., 140., 44.), p.text);
     for (i, (icon, name)) in TABS.iter().enumerate() {
         let y = 56. + i as f32 * 40.;
         let active = i == page % TABS.len();
@@ -37,7 +39,7 @@ pub fn sidebar(g: &Gfx, page: usize, h: f32, hover: Option<(usize, usize)>) {
         g.text(name, &g.body, rect(49., y, 96., 40.), p.text);
     }
     g.text(
-        concat!("TAMGA  ·  ", env!("CARGO_PKG_VERSION")),
+        concat!("Adalar  ·  ", env!("CARGO_PKG_VERSION")),
         &g.middle,
         rect(6., h - 45., 140., 32.),
         p.faint,
@@ -70,6 +72,7 @@ impl App {
     pub(super) fn settings_rows(&self, page: usize) -> Vec<Row> {
         use Row::{Caption, Switch};
         match page % TABS.len() {
+            8=>desk::rows(),
             0 => vec![
                 Caption("Başlangıç ve bildirimler".into()),
                 Switch(
@@ -78,7 +81,7 @@ impl App {
                     Act::Autostart,
                 ),
                 Switch(
-                    "Bildirimleri TAMGA ile göster",
+                    "Bildirimleri Adalar ile göster",
                     self.look.toasts,
                     Act::OwnToasts,
                 ),
@@ -124,10 +127,13 @@ impl App {
                         _ => style.push(row),
                     }
                 }
+                style.push(Row::Split(pick(&["1’e kaydet","Tema 1","2’ye kaydet","Tema 2"],255,Act::Design)));
+                desktop.push(Row::Split(pick(&["Minik","Normal","Büyük"],self.look.pet_size,Act::PetSize)));
+                desktop.push(Row::Split(pick(&["Yavaş","Orta","Hızlı"],self.look.pet_speed,Act::PetSpeed)));
                 desktop.push(Caption("Kar yağışı · Kare hızı".into()));
                 desktop.push(Row::Split(pick(&winter::SPEEDS,winter::setting(),Act::SnowSpeed)));
                 if (1..=8).contains(&self.look.pet) {
-                    desktop.push(Row::PetPreview(self.look.pet));
+                    desktop.push(Row::PetPreview(self.look.pet,self.look.pet_size));
                 }
                 desktop.push(Caption(
                     "Kar ve dostun yalnızca masaüstünde görünür.".into(),
@@ -187,10 +193,17 @@ impl App {
                 );
                 rows
             }
+            7 => {
+                let mut rows=self.widgets.rows();
+                rows.push(Row::Caption("Dock ve barlar · Görünüm".into()));
+                rows.push(Row::Split(pick(&["Kompakt","Dengeli","Geniş"],255,Act::DockStyle)));
+                rows
+            },
             6 => {
                 use extras::*;
                 vec![
                     Caption("Sol ada".into()),
+                    Switch("Alt müzik çubuğu", enabled(MUSIC_BAR), Act::Extra(MUSIC_BAR)),
                     Switch(
                         "Ağ hızı · indirme ve yükleme",
                         enabled(NET),
@@ -210,7 +223,7 @@ impl App {
                     Switch("Düşük pil uyarısı · %15", enabled(ALERT), Act::Extra(ALERT)),
                     Switch("Dynamic Island", enabled(DYNAMIC), Act::Extra(DYNAMIC)),
                     Caption("Şarkı ve cihaz bağlantılarını kısa süre gösterir.".into()),
-                    Caption("Kaynak kullanımı".into()),
+                    Caption(hardware::usage_label()),
                     Switch("Performans modu", enabled(ECO), Act::Extra(ECO)),
                     Caption("Sensörleri ve peti yavaşlatır. Kar hızı ayrı ayarlanır.".into()),
                 ]
@@ -257,5 +270,5 @@ fn navigation() {
         assert!(matches!(list.click(30.,y),Some(Act::Settings(k)) if k==n));
     }
     assert!(matches!(list.click(450., 64.), Some(Act::Snow)));
-    assert!(list.click(30., 380.).is_none());
+    assert!(list.click(30., 425.).is_none());
 }

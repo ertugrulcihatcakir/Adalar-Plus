@@ -1,6 +1,6 @@
 # Geliştirme ve doğrulama
 
-[TAMGA](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
+[Adalar](../README.md) · [Katkı rehberi](../CONTRIBUTING.md)
 
 ## Kaynak koddan çalıştırma
 
@@ -13,10 +13,10 @@ rustc -Vv
 cargo --version
 cargo build --release --locked
 cargo test --release --locked
-.\target\release\tamga.exe
+.\target\release\adalar.exe
 ```
 
-İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **TAMGA’yı kapat** seçeneğini kullanın. Kurtarma için `.\target\release\tamga.exe --geri` komutu mevcuttur.
+İlk derleme bağımlılıkları indirir. `--locked` depodaki sürümleri korur. Derleme çıktısı `target\release` içindedir. Çalışan uygulamayı güncellemeden önce **Adalar’ı kapat** seçeneğini kullanın. Kurtarma için `.\target\release\adalar.exe --geri` komutu mevcuttur.
 
 ### Sürümün oluşturulduğu ortam
 
@@ -76,3 +76,9 @@ git log --oneline HEAD..upstream/main
 ```
 
 `upstream` zaten tanımlıysa ilk satırı atlayın. Farkları bir çalışma dalında inceleyin. Özellikle görev çubuğu davranışı ve ortak ayar anahtarları için geriye dönük test yapın.
+
+## Sürüm imzası
+
+Paketin SHA-256 değeri Windows CNG ile ECDSA P-256 kullanılarak imzalanır. adalar.exe.sig, Base64 kodlu 64 baytlık P1363 imzasıdır. src/release.pub yalnızca açık anahtarı içerir. Özel anahtar depoda yer almaz. Sign-Release.ps1 yalnızca yayıncının anahtarına erişimi olan kullanıcı hesabında çalışır. Bu anahtar kaybolursa mevcut sürümlerin güveneceği yeni bir güncelleme oluşturulamaz. Yeni anahtara geçiş, eski anahtarla imzalanmış bir geçiş sürümü veya bağımsız elle kurulum gerektirir.
+
+Sürüm etiketi vX.Y.Z olmalıdır. GitHub sürümüne adalar.exe ve adalar.exe.sig dosyalarını birlikte ekleyin. Kendi çatallarınızda yayın adreslerini ve doğrulama anahtarını değiştirin.

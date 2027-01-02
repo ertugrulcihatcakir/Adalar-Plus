@@ -1,14 +1,17 @@
 [package]
-name = "tamga"
-version = "0.8.0"
+name = "adalar"
+version = "0.9.1"
 license = "MIT"
-description = "TAMGA — Windows 11 için yüzen paneller ve uygulama dock’u"
+description = "Adalar — Windows 11 için yüzen paneller ve uygulama dock’u"
 repository = "https://github.com/ertugrulcihatcakir/Adalar-Plus"
 publish = false
 edition = "2021"
 
 [dependencies]
 serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["std","ring","tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring","crypto"] }
+ring = "0.17"
 
 [dependencies.windows]
 version = "0.62"
@@ -61,6 +64,7 @@ features = [
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
+    "Win32_System_ProcessStatus",
     "Win32_System_Variant",
     "Win32_System_Wmi",
     "Win32_System_Ioctl",

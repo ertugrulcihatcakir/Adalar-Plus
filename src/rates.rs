@@ -1,5 +1,4 @@
-//! Günlük kurlar: Merkez Bankası'nın herkese açık dosyası. Adaların internete çıktığı tek yer;
-//! hiçbir bilgi gönderilmez, dosya günde birkaç kez okunur.
+//! TCMB kurları ve HTTPS üzerinden küçük metin yanıtları.
 use crate::calc::{read_rates, Rates};
 use crate::index::now;
 use crate::shell::{read_setting, write_setting, SETTINGS};
@@ -72,11 +71,14 @@ impl Drop for Net {
 }
 
 fn download() -> Option<String> {
+    get("www.tcmb.gov.tr","/kurlar/today.xml")
+}
+pub fn get(host:&str,path:&str)->Option<String>{
     unsafe {
         let session = Net::new(WinHttpOpen(w!("Mozilla/5.0"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         let _ = WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 8000);
-        let site = Net::new(WinHttpConnect(session.0, w!("www.tcmb.gov.tr"), 443, 0))?;
-        let ask = Net::new(WinHttpOpenRequest(site.0, w!("GET"), w!("/kurlar/today.xml"), None, None, std::ptr::null(), WINHTTP_FLAG_SECURE))?;
+        let site = Net::new(WinHttpConnect(session.0, &HSTRING::from(host), 443, 0))?;
+        let ask = Net::new(WinHttpOpenRequest(site.0, w!("GET"), &HSTRING::from(path), None, None, std::ptr::null(), WINHTTP_FLAG_SECURE))?;
         WinHttpSendRequest(ask.0, None, None, 0, 0, 0).ok()?;
         WinHttpReceiveResponse(ask.0, std::ptr::null_mut()).ok()?;
         let mut all = vec![];

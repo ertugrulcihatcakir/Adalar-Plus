@@ -87,12 +87,16 @@ pub struct Find {
     scroll: Spring,
     turn: u64,
     waiting: bool,
-    jobs: Sender<Ask>,
+    jobs: std::sync::OnceLock<Sender<Ask>>,
+    target: (HWND,u32),
     icons: HashMap<String, Option<ID2D1Bitmap>>,
 }
 
 impl Find {
-    pub fn new(target: HWND, message: u32) -> Find {
+    fn jobs(&self)->&Sender<Ask>{
+        self.jobs.get_or_init(||Self::worker(self.target.0,self.target.1))
+    }
+    fn worker(target: HWND, message:u32)->Sender<Ask>{
         let (jobs, inbox) = channel();
         let target = target.0 as isize;
         let _ = std::thread::Builder::new().stack_size(512 * 1024).spawn(move || {
@@ -121,6 +125,9 @@ impl Find {
                 }
             }
         });
+        jobs
+    }
+    pub fn new(target: HWND, message: u32) -> Find {
         Find {
             query: String::new(),
             kind: 0,
@@ -135,7 +142,8 @@ impl Find {
             scroll: Spring::new(0.0, 340.0, 0.0),
             turn: 0,
             waiting: false,
-            jobs,
+            jobs:Default::default(),
+            target:(target,message),
             icons: HashMap::new(),
         }
     }
@@ -145,7 +153,7 @@ impl Find {
         (self.query, self.kind, self.folder) = (query, 0, None);
         self.answer = Answer::default();
         *FOLDER.lock().unwrap() = None;
-        let _ = self.jobs.send(Ask::Folder(before.0 as isize));
+        let _ = self.jobs().send(Ask::Folder(before.0 as isize));
         self.changed();
     }
 
@@ -179,7 +187,7 @@ impl Find {
             self.answer = Answer { ready: true, ..Default::default() };
         } else {
             self.waiting = true;
-            let _ = self.jobs.send(Ask::Search(self.turn, self.query.clone(), self.kind));
+            let _ = self.jobs().send(Ask::Search(self.turn, self.query.clone(), self.kind));
         }
         self.arrange();
     }
@@ -590,4 +598,11 @@ impl Find {
             }
         }
     }
+}
+
+#[test]
+fn worker_is_lazy(){
+    let panel=Find::new(HWND::default(),0);
+    assert!(panel.jobs.get().is_none());
+    assert!(std::ptr::eq(panel.jobs(),panel.jobs()));
 }

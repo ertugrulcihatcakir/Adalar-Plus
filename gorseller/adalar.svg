@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Adalar</title>
+  <defs>
+    <linearGradient id="sea" x1=".12" y1="0" x2=".85" y2="1">
+      <stop stop-color="#259DFF"/><stop offset=".48" stop-color="#1853DB"/><stop offset="1" stop-color="#111365"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".2" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9EAFF"/>
+    </linearGradient>
+    <linearGradient id="tide" gradientUnits="userSpaceOnUse" x1="104" y1="150" x2="152" y2="180">
+      <stop stop-color="#5CFFE8"/><stop offset="1" stop-color="#20D6F8"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".6"/><stop offset="1" stop-color="white" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="62" fill="url(#sea)" stroke="url(#rim)" stroke-width="3"/>
+  <g stroke-linecap="round" stroke-width="34" fill="none">
+    <path d="M56 196 124 65M161 110 200 196M116 173H140" stroke="#080f62" opacity=".28"/>
+    <path d="M56 188 124 57M161 102 200 188" stroke="url(#ice)"/>
+    <path d="M116 165H140" stroke="url(#tide)" stroke-width="30"/>
+  </g>
+</svg>

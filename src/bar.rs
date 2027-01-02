@@ -119,9 +119,12 @@ pub fn restore() {
 
 /// Adalar nasıl kapanırsa kapansın (çökme dahil) çubuğu geri getiren ikinci süreç.
 /// `tries`: arka arkaya kaçıncı çökmeden sonra açıldık.
+pub(crate) static GUARD: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
 pub fn start_guard(tries: u32) {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).args(["--bekci", &std::process::id().to_string(), &tries.to_string()]).spawn();
+        if let Ok(child) = std::process::Command::new(exe).args(["--bekci", &std::process::id().to_string(), &tries.to_string()]).spawn(){
+            let _ = GUARD.set(child);
+        }
     }
 }
 

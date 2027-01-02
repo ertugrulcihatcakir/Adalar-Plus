@@ -1,5 +1,20 @@
 # Değişiklik günlüğü
 
+## 0.9.1 · İmzalı güncellemeler
+
+- GitHub sürümlerinde ECDSA P-256 ve SHA-256 doğrulaması, sürüm ve ürün denetimi eklendi.
+- Dinamik Ada, taşınabilir barlar, tema paylaşımı ve üç masaüstü düzeni eklendi.
+- Yeni kartlar hava durumu, notlar, yapılacaklar ve otomatik molalı Pomodoro sunuyor.
+- Petler imlece, saate ve hava durumuna tepki veriyor. Boşta animasyon hızı düşüyor.
+- Telefon aktarımı oturuma özel HTTPS sertifikası kullanıyor.
+
+## 0.9.0 · Adalar
+
+- TAMGA yeniden Adalar adını aldı. Windows uygulaması artık `adalar.exe`. Kayıtlı ayarlar korunuyor.
+- Windows uygulama simgesi yenilendi. Başlat düğmesinde dört kareli simge korundu.
+- Masaüstüne serbest yerleşim, kart boyutları ve düzenleme araç çubuğu eklendi.
+- Dock büyütmesi, hızlı panel ve bilgi şeridi güncellendi.
+
 ## 0.8.0 · Kar yağışı ve temalı masaüstü dostları
 
 - **TAMGA Ayarları → Masaüstü → Kar yağışı · Kare hızı** bölümünden 30, 60, 120 FPS veya Otomatik seçilebilir. Varsayılan 60 FPS’dir. Otomatik, ana monitörün yenileme hızını hedefler.

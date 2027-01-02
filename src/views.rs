@@ -27,12 +27,21 @@ pub enum Act {
     Extra(u32),
     Microphone,
     Controls,
+    Playback(u8),
+    Capture,
+    Quick,
     /// Görünüm çubuğu: (sıra, 0..1)
+    Desk(usize),
+    DockStyle(u8),
+    Design(u8),
+    PetSize(u8),
+    PetSpeed(u8),
     Tune(usize, f32),
     LookReset,
     Theme(u8),
     Pet(u8),
     Snow,
+    Widget(crate::winter::Widget),
     SnowSpeed(u8),
     Shape(u8),
     Accent(u8),
@@ -208,7 +217,7 @@ impl Slider {
 // ---- Satırlı menü ----
 
 pub enum Row {
-    PetPreview(u8),
+    PetPreview(u8,u8),
     Switch(&'static str,bool,Act),
     Caption(String),
     Item { glyph: &'static str, text: String, note: String, on: bool, act: Act },
@@ -231,7 +240,7 @@ pub fn item(glyph: &'static str, text: impl Into<String>, act: Act) -> Row {
 impl Row {
     fn height(&self) -> f32 {
         match self {
-            Row::PetPreview(_) => 104.0,
+            Row::PetPreview(..) => 104.0,
             Row::Caption(_) => 26.0,
             Row::Switch(..) | Row::Item { .. } => 34.0,
             Row::Split(_) | Row::Colors(_) | Row::Paints(_) => 38.0,
@@ -279,7 +288,7 @@ impl List {
             let h = row.height();
             if y >= top && y < top + h {
                 return match row {
-                    Row::PetPreview(_) | Row::Caption(_) => None,
+                    Row::PetPreview(..) | Row::Caption(_) => None,
                     Row::Split(parts) => {
                         Some((i, ((x - left) / (self.width - left - PAD) * parts.len() as f32) as usize))
                     }
@@ -370,9 +379,10 @@ impl View for List {
                     g.fill(rect(left,y+8.,36.,18.),9.,if *on {pal().accent}else{pal().text.alpha(0.22)});
                     g.fill(rect(left+if *on{21.}else{3.},y+11.,12.,12.),6.,if *on{Color(0.08,0.09,0.12,1.)}else{pal().text});
                 }
-                Row::PetPreview(id) => {
+                Row::PetPreview(id,size) => {
                     g.fill(rect(x,y+5.,inner,94.),14.,pal().accent.alpha(0.12));
-                    crate::winter::icon(g,*id,x+20.,y+20.,1.);
+                    let scale=crate::winter::pet_scale(*size);
+                    crate::winter::icon(g,*id,x+60.-40.*scale,y+52.-33.*scale,scale);
                     g.text(crate::winter::PETS[*id as usize],&g.value,rect(x+120.,y+24.,inner-130.,24.),pal().text);
                     g.text(THEMES[pal().style as usize],&g.body,rect(x+120.,y+49.,inner-130.,24.),pal().faint);
                 }
@@ -549,13 +559,13 @@ impl Calendar {
 }
 
 /// Pazartesi 0. (Sakamoto yöntemi)
-fn weekday(y: i32, m: i32, d: i32) -> i32 {
+pub(crate) fn weekday(y: i32, m: i32, d: i32) -> i32 {
     const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
     let y = if m < 2 { y - 1 } else { y };
     (y + y / 4 - y / 100 + y / 400 + T[m as usize] + d + 6) % 7
 }
 
-fn month_days(y: i32, m: i32) -> i32 {
+pub(crate) fn month_days(y: i32, m: i32) -> i32 {
     match m {
         1 if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
         1 => 28,
